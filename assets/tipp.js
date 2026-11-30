@@ -84,6 +84,37 @@ export function parsePairings(text, year = new Date().getFullYear()) {
   return out;
 }
 
+/* Namen vergleichen: Akzente, Gross/klein, Vornamen egal */
+const norm = (n) => n.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z ]/g, " ").replace(/\s+/g, " ").trim();
+function sameName(a, b) {
+  const x = norm(a), y = norm(b);
+  if (!x || !y) return false;
+  if (x === y) return true;
+  const lx = x.split(" "), ly = y.split(" ");
+  const lastX = lx.slice(-1)[0], lastY = ly.slice(-1)[0];
+  // Nachname gleich und einer ist Teil des anderen (z. B. "Littler" und "Luke Littler")
+  if (lastX === lastY && (x.includes(y) || y.includes(x))) return true;
+  // "van Gerwen" / "Michael van Gerwen"
+  return x.endsWith(" " + y) || y.endsWith(" " + x);
+}
+function matchOdds(rows, matches) {
+  const hit = [], miss = [];
+  for (const r of rows) {
+    const open = matches.filter((m) => m.p1 && m.p2 && m.r1 == null);
+    let m = open.find((m) => (sameName(m.p1, r.p1) && sameName(m.p2, r.p2)) || (sameName(m.p1, r.p2) && sameName(m.p2, r.p1)));
+    let swap = m ? !sameName(m.p1, r.p1) : false;
+    if (!m) {
+      // Zweiter Versuch: nur Nachnamen beider Spieler (z. B. "Ray Smith" statt "Raymond Smith")
+      const last = (n) => norm(n).split(" ").slice(-1)[0];
+      const c = open.filter((m) => (last(m.p1) === last(r.p1) && last(m.p2) === last(r.p2)) || (last(m.p1) === last(r.p2) && last(m.p2) === last(r.p1)));
+      if (c.length === 1) { m = c[0]; swap = last(m.p1) !== last(r.p1); }
+    }
+    if (!m) { miss.push(r); continue; }
+    hit.push({ m, o1: swap ? r.o2 : r.o1, o2: swap ? r.o1 : r.o2, start: r.start });
+  }
+  return { hit, miss };
+}
+
 /* Turnierbaum aus den Paarungen der 1. Runde */
 function buildBracket(pairs) {
   const list = [];
@@ -154,7 +185,7 @@ async function loadBonusAll() {
 }
 
 /* ---------------------------- Ansichten --------------------------- */
-const KEEP = ["tt-paste", "tt-code", "tt-gname", "tt-myname", "tt-allstart"];
+const KEEP = ["tt-paste", "tt-odds", "tt-code", "tt-gname", "tt-myname", "tt-allstart"];
 function render() {
   const v = root(); if (!v) return;
   // Nicht neu zeichnen, während jemand tippt – sonst geht die Eingabe verloren.
@@ -362,6 +393,21 @@ function viewAdmin() {
   }
   h += `</details>`;
 
+  if (S.matches.length) {
+    h += `<details class="card"${S.oddsPreview ? " open" : ""}><summary><b>Quoten und Zeiten einfügen</b></summary>
+    <p class="mu">Kopier eine Liste mit Quoten hinein, eine Partie pro Zeile, zum Beispiel <code>Littler – Kist 1,05 11,00</code>. Die Seite findet die Partie über die Namen, auch wenn die Spieler vertauscht sind. Steht eine Uhrzeit dabei (und darüber eine Datumszeile), wird auch der Beginn übernommen.</p>
+    <textarea id="tt-odds" rows="8" placeholder="Fr, 11.12.2026&#10;20:00 Luke Littler – Christian Kist 1,05 11,00"></textarea>
+    <div class="row"><button class="b" data-act="oddsparse">Vorschau</button></div>`;
+    if (S.oddsPreview) {
+      const o = S.oddsPreview;
+      h += `<p><b>${o.hit.length} Partien zugeordnet</b>${o.miss.length ? `, <span class="wa">${o.miss.length} nicht gefunden</span>` : ""}.</p>
+      <div class="sc"><table><thead><tr><th class="l">Partie</th><th>Q1</th><th>Q2</th><th>Beginn</th></tr></thead><tbody>${o.hit.map((x) => `<tr><td class="l">${esc(x.m.p1)} – ${esc(x.m.p2)}</td><td>${fmtOdd(x.o1)}</td><td>${fmtOdd(x.o2)}</td><td>${x.start ? fmtWhen(x.start) : "–"}</td></tr>`).join("")}</tbody></table></div>
+      ${o.miss.length ? `<p class="wa">Nicht gefunden: ${o.miss.map((x) => esc(x.p1 + " – " + x.p2)).join("; ")}</p>` : ""}
+      <div class="row"><button class="b p" data-act="oddsapply">Übernehmen</button><button class="b" data-act="oddsdrop">Verwerfen</button></div>`;
+    }
+    h += `</details>`;
+  }
+
   h += `<details class="card"><summary><b>Regeln und Zusatzfragen</b></summary>
   <div class="grid2">
     <label>Bonus exaktes Ergebnis <input class="n" id="tt-r-exact" value="${R.exact}"></label>
@@ -457,6 +503,25 @@ async function act(e) {
     }
     else if (a === "copy") { const i = $("#tt-link"); i.select(); await navigator.clipboard.writeText(i.value).catch(() => document.execCommand("copy")); toast("Link kopiert."); }
     else if (a === "parse") { S.preview = parsePairings($("#tt-paste").value); if (!S.preview.length) { S.preview = null; toast("Keine Partien erkannt. Eine Partie pro Zeile, Spieler mit „-“ getrennt."); } else render(); }
+    else if (a === "oddsparse") {
+      const rows = parsePairings($("#tt-odds").value);
+      if (!rows.length) return toast("Keine Partien erkannt. Eine Partie pro Zeile, Spieler mit „-“ getrennt.");
+      S.oddsPreview = matchOdds(rows, S.matches); render();
+    }
+    else if (a === "oddsdrop") { S.oddsPreview = null; render(); }
+    else if (a === "oddsapply") {
+      const p = {};
+      for (const x of S.oddsPreview.hit) {
+        if (started(x.m)) continue;
+        const q = {};
+        if (x.o1 != null) q.o1 = x.o1;
+        if (x.o2 != null) q.o2 = x.o2;
+        if (x.start != null) q.start = x.start;
+        if (Object.keys(q).length) p[x.m.id] = q;
+      }
+      await st.updateMatches(code, p);
+      S.oddsPreview = null; toast(`${Object.keys(p).length} Partien aktualisiert.`);
+    }
     else if (a === "unpreview") { S.preview = null; render(); }
     else if (a === "import") {
       if (t.dataset.mode === "bracket") {
