@@ -14,7 +14,7 @@ const WM = [
   { r: 6, name: "Halbfinale", first: 6 },
   { r: 7, name: "Finale", first: 7 },
 ];
-const DEFAULT_RULES = { exact: 1, fallback: 1.5, champ: 10, most180: 5, nine: 3 };
+const DEFAULT_RULES = { exact: 1, fallback: 1.5, champ: 10, most180: 5, nine: 3, champCap: 50, most180Cap: 30 };
 
 /* ------------------------------------------------------------------ */
 /* Hilfen                                                              */
@@ -308,8 +308,8 @@ function standings() {
   const br = S.group?.bonusResult;
   if (br && S.bonusAll) for (const b of S.bonusAll) {
     const x = by[b.uid]; if (!x) continue;
-    if (br.champ && b.champ === br.champ) x.bonus += R.champ;
-    if (br.most180 && b.most180 === br.most180) x.bonus += R.most180;
+    if (br.champ && b.champ === br.champ) x.bonus += bonusPts("champ", b.champ);
+    if (br.most180 && b.most180 === br.most180) x.bonus += bonusPts("most180", b.most180);
     if (br.nine != null && b.nine === br.nine) x.bonus += R.nine;
   }
   tab.forEach((x) => (x.pts += x.bonus));
@@ -324,6 +324,14 @@ function viewRang() {
   <p class="mu">Gleichstand: mehr exakte Ergebnisse liegt vorne.</p></div>`;
 }
 
+/* Punkte für Weltmeister / meiste 180er: Quote, gedeckelt; ohne Quote fester Wert */
+function bonusOdd(kind, name) { return (S.group?.bonusOdds?.[kind] || {})[name] ?? null; }
+function bonusPts(kind, name) {
+  const R = rules(), o = bonusOdd(kind, name);
+  if (o == null) return R[kind];
+  return Math.min(o, kind === "champ" ? R.champCap : R.most180Cap);
+}
+
 function allPlayers() {
   const s = new Set();
   S.matches.filter((m) => m.round === 1).forEach((m) => { if (m.p1) s.add(m.p1); if (m.p2) s.add(m.p2); });
@@ -333,11 +341,14 @@ function allPlayers() {
 
 function viewBonus() {
   const R = rules(), b = S.bonus || {}, locked = bonusLocked(), names = allPlayers();
-  const sel = (id, val) => `<select id="${id}" ${locked ? "disabled" : ""}><option value="">– wählen –</option>${names.map((n) => `<option ${n === val ? "selected" : ""}>${esc(n)}</option>`).join("")}</select>`;
+  const sel = (id, val, kind) => {
+    const list = [...names].sort((a, b) => (bonusOdd(kind, a) ?? 9e9) - (bonusOdd(kind, b) ?? 9e9) || a.localeCompare(b));
+    return `<select id="${id}" ${locked ? "disabled" : ""}><option value="">– wählen –</option>${list.map((n) => { const o = bonusOdd(kind, n); return `<option value="${esc(n)}" ${n === val ? "selected" : ""}>${esc(n)}${o != null ? ` · ${fmtOdd(o)} → ${fmtPts(bonusPts(kind, n))} Pkt` : ""}</option>`; }).join("")}</select>`;
+  };
   let h = `<div class="card"><h2>Zusatzfragen</h2>
   <p class="mu">${locked ? "Die Zusatzfragen sind gesperrt." : S.group.bonusLock ? `Tippbar bis ${fmtWhen(S.group.bonusLock)}.` : "Tippbar bis zum Start des Turniers."}</p>
-  <div class="bq"><label>Wer wird Weltmeister? <span class="mu">${fmtPts(R.champ)} Pkt</span></label>${sel("tt-champ", b.champ)}</div>
-  <div class="bq"><label>Wer wirft die meisten 180er? <span class="mu">${fmtPts(R.most180)} Pkt</span></label>${sel("tt-180", b.most180)}</div>
+  <div class="bq"><label>Wer wird Weltmeister? <span class="mu">${S.group.bonusOdds?.champ ? `Punkte = Quote, höchstens ${fmtPts(R.champCap)}` : `${fmtPts(R.champ)} Pkt`}</span></label>${sel("tt-champ", b.champ, "champ")}</div>
+  <div class="bq"><label>Wer wirft die meisten 180er? <span class="mu">${S.group.bonusOdds?.most180 ? `Punkte = Quote, höchstens ${fmtPts(R.most180Cap)}` : `${fmtPts(R.most180)} Pkt`}</span></label>${sel("tt-180", b.most180, "most180")}</div>
   <div class="bq"><label>Gibt es einen 9-Darter? <span class="mu">${fmtPts(R.nine)} Pkt</span></label>
     <select id="tt-nine" ${locked ? "disabled" : ""}><option value="">– wählen –</option><option value="1" ${b.nine === true ? "selected" : ""}>Ja</option><option value="0" ${b.nine === false ? "selected" : ""}>Nein</option></select></div>
   ${locked ? "" : `<button class="b p" data-act="savebonus">Speichern</button>`}</div>`;
@@ -358,7 +369,7 @@ function viewRegeln() {
     <li>Fehlt bei einer Partie die Quote, zählt ein richtiger Sieger ${fmtPts(R.fallback)} Pkt.</li>
     <li>Es zählt die Quote, die bei Spielbeginn eingetragen ist.</li>
     <li>Tippen geht bis zum Spielbeginn. Danach sind die Tipps gesperrt, und erst dann siehst du die Tipps der anderen.</li>
-    <li><b>Zusatzfragen:</b> Weltmeister ${fmtPts(R.champ)}, meiste 180er ${fmtPts(R.most180)}, 9-Darter ja/nein ${fmtPts(R.nine)} Pkt.</li>
+    <li><b>Zusatzfragen:</b> Beim Weltmeister und bei den meisten 180ern gibt es die Quote des getippten Spielers als Punkte, höchstens ${fmtPts(R.champCap)} beziehungsweise ${fmtPts(R.most180Cap)}. Ohne Quote gibt es ${fmtPts(R.champ)} beziehungsweise ${fmtPts(R.most180)} Pkt. 9-Darter ja/nein: ${fmtPts(R.nine)} Pkt.</li>
     <li>Gleichstand in der Rangliste: mehr exakte Ergebnisse liegt vorne.</li>
   </ul></div>
   <div class="card"><h2>Einladen</h2><p class="mu">Schick diesen Link an deine Freunde:</p>
@@ -415,9 +426,16 @@ function viewAdmin() {
     <label>Weltmeister <input class="n" id="tt-r-champ" value="${R.champ}"></label>
     <label>Meiste 180er <input class="n" id="tt-r-most180" value="${R.most180}"></label>
     <label>9-Darter <input class="n" id="tt-r-nine" value="${R.nine}"></label>
+    <label>Weltmeister höchstens <input class="n" id="tt-r-champcap" value="${R.champCap}"></label>
+    <label>Meiste 180er höchstens <input class="n" id="tt-r-180cap" value="${R.most180Cap}"></label>
     <label>Zusatzfragen tippbar bis <input type="datetime-local" id="tt-block" value="${toLocalInput(S.group.bonusLock)}"></label>
   </div>
   <button class="b p" data-act="saverules">Regeln speichern</button>
+  <h3 class="sub">Quoten für die Zusatzfragen</h3>
+  <p class="mu">Ein Spieler pro Zeile mit Quote, zum Beispiel <code>Luke Littler 2,20</code>. Namen werden den Spielern der Auslosung zugeordnet.</p>
+  <div class="grid2"><label style="flex-direction:column;align-items:stretch">Weltmeister<textarea id="tt-bo-champ" rows="6">${esc(oddsText("champ"))}</textarea></label>
+  <label style="flex-direction:column;align-items:stretch">Meiste 180er<textarea id="tt-bo-180" rows="6">${esc(oddsText("most180"))}</textarea></label></div>
+  <button class="b" data-act="savebonusodds">Quoten speichern</button>
   <h3 class="sub">Auflösung der Zusatzfragen</h3>
   <div class="grid2">
     <label>Weltmeister <select id="tt-res-champ"><option value="">–</option>${allPlayers().map((n) => `<option ${S.group.bonusResult?.champ === n ? "selected" : ""}>${esc(n)}</option>`).join("")}</select></label>
@@ -438,6 +456,22 @@ function viewAdmin() {
     h += `</div>`;
   }
   return h;
+}
+
+function oddsText(kind) {
+  const o = S.group?.bonusOdds?.[kind] || {};
+  return Object.entries(o).sort((a, b) => a[1] - b[1]).map(([n, q]) => `${n} ${fmtOdd(q)}`).join("\n");
+}
+function parseBonusOdds(text, names) {
+  const out = {}, miss = [];
+  for (const line of text.split(/\r?\n/)) {
+    const m = line.match(/^(.*?)[\s:|\t-]+(\d{1,4}(?:[.,]\d{1,2})?)\s*$/);
+    if (!m) continue;
+    const name = m[1].replace(/\(\s*\d+\s*\)/g, "").trim(), q = num(m[2]);
+    const hit = names.find((n) => sameName(n, name)) || names.filter((n) => norm(n).split(" ").pop() === norm(name).split(" ").pop()).find((_, i, a) => a.length === 1);
+    if (hit && q) out[hit] = q; else miss.push(name);
+  }
+  return { out, miss };
 }
 
 function adminRow(m) {
@@ -538,8 +572,15 @@ async function act(e) {
     }
     else if (a === "saverules") {
       const g = (id, d) => num($(id).value) ?? d;
-      const R = { exact: g("#tt-r-exact", 0), fallback: g("#tt-r-fallback", 1), champ: g("#tt-r-champ", 0), most180: g("#tt-r-most180", 0), nine: g("#tt-r-nine", 0) };
+      const R = { exact: g("#tt-r-exact", 0), fallback: g("#tt-r-fallback", 1), champ: g("#tt-r-champ", 0), most180: g("#tt-r-most180", 0), nine: g("#tt-r-nine", 0), champCap: g("#tt-r-champcap", 50), most180Cap: g("#tt-r-180cap", 30) };
       await st.updateGroup(code, { rules: R, bonusLock: fromLocalInput($("#tt-block").value) }); toast("Regeln gespeichert.");
+    }
+    else if (a === "savebonusodds") {
+      const names = allPlayers();
+      const c = parseBonusOdds($("#tt-bo-champ").value, names), f = parseBonusOdds($("#tt-bo-180").value, names);
+      await st.updateGroup(code, { bonusOdds: { champ: c.out, most180: f.out } });
+      const miss = [...c.miss, ...f.miss];
+      toast(`${Object.keys(c.out).length + Object.keys(f.out).length} Quoten gespeichert.${miss.length ? " Nicht gefunden: " + miss.join(", ") : ""}`);
     }
     else if (a === "savebonusres") {
       const n = $("#tt-res-nine").value;
