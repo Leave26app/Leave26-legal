@@ -126,6 +126,7 @@ async function boot() {
   root().innerHTML = `<p class="mu">Lädt …</p>`;
   try { S.store = await openStore(); }
   catch (e) { root().innerHTML = `<div class="card"><b>Anmeldung fehlgeschlagen.</b><p class="mu">${esc(e.message)}</p></div>`; return; }
+  if (!S.store.uid) { render(); return; }
   const q = new URLSearchParams(location.search);
   const code = (q.get("g") || localStorage.getItem("l26-tipp-code") || "").toUpperCase();
   if (code) await openGroup(code, false); else render();
@@ -165,7 +166,8 @@ function render() {
   const kept = {}; KEEP.forEach((id) => { const el = document.getElementById(id); if (el) kept[id] = el.value; });
   let h = S.msg ? `<div class="card tt-msg">${esc(S.msg)}</div>` : "";
   if (S.store && S.store.kind === "local") h += `<p class="mu">Testmodus: Daten liegen nur in diesem Browser.</p>`;
-  if (!S.code) h += viewStart();
+  if (!S.store.uid) h += viewLogin();
+  else if (!S.code) h += viewStart();
   else if (!me()) h += viewJoin();
   else {
     const tabs = [["tipp", "Tippen"], ["rang", "Rangliste"], ["bonus", "Zusatzfragen"], ["regeln", "Regeln"]];
@@ -177,6 +179,15 @@ function render() {
   for (const [id, val] of Object.entries(kept)) { const el = document.getElementById(id); if (el && !el.value) el.value = val; }
 }
 
+function viewLogin() {
+  const inApp = /Instagram|FBAN|FBAV|Line\/|TikTok|Snapchat/i.test(navigator.userAgent);
+  return `<div class="card"><h2>Anmelden</h2>
+  <p>Melde dich mit deinem Google-Konto an. So bist du auf Handy und Laptop derselbe Mitspieler, und deine Tipps gehen nicht verloren.</p>
+  <button class="b p big-btn" data-act="signin">Mit Google anmelden</button>
+  <p class="mu">In der Rangliste erscheint nur der Name, den du selbst eingibst. Deine E-Mail-Adresse sehen die anderen nicht. Mehr dazu im <a href="../privacy-policy/">Datenschutz</a>.</p>
+  ${inApp ? `<p class="wa">Du bist im Browser einer App (z. B. Instagram). Google erlaubt die Anmeldung dort nicht. Öffne den Link über „…“ → „Im Browser öffnen“.</p>` : ""}</div>`;
+}
+
 function viewStart() {
   return `<div class="grid">
   <div class="card"><h2>Tipprunde beitreten</h2>
@@ -185,14 +196,14 @@ function viewStart() {
   <div class="card"><h2>Neue Tipprunde</h2>
     <p class="mu">Du bist Spielleiter: Du trägst Partien, Quoten und Ergebnisse ein.</p>
     <div class="row"><input id="tt-gname" placeholder="Name, z. B. WM-Tippspiel 2027" style="flex:1"></div>
-    <div class="row"><input id="tt-myname" placeholder="Dein Name" maxlength="24" style="flex:1"><button class="b p" data-act="create">Erstellen</button></div></div>
+    <div class="row"><input id="tt-myname" placeholder="Dein Name" maxlength="24" value="${esc((S.store.userName || "").split(" ")[0])}" style="flex:1"><button class="b p" data-act="create">Erstellen</button></div></div>
   </div>`;
 }
 
 function viewJoin() {
   return `<div class="card"><h2>${esc(S.group.name)}</h2>
   <p>Mit welchem Namen spielst du mit?</p>
-  <div class="row"><input id="tt-myname" maxlength="24" placeholder="Dein Name" style="flex:1"><button class="b p" data-act="join">Mitspielen</button></div>
+  <div class="row"><input id="tt-myname" maxlength="24" placeholder="Dein Name" value="${esc((S.store.userName || "").split(" ")[0])}" style="flex:1"><button class="b p" data-act="join">Mitspielen</button></div>
   <p class="mu">Ein Spitzname genügt. Name und Tipps sehen nur die Mitspieler dieser Runde, siehe <a href="../privacy-policy/">Datenschutz</a>.</p>
   <p class="mu">${S.players.length} ${S.players.length === 1 ? "Person spielt" : "Personen spielen"} schon mit.</p></div>`;
 }
@@ -321,7 +332,8 @@ function viewRegeln() {
   </ul></div>
   <div class="card"><h2>Einladen</h2><p class="mu">Schick diesen Link an deine Freunde:</p>
   <div class="row"><input readonly id="tt-link" value="${esc(inviteLink())}" style="flex:1"><button class="b" data-act="copy">Kopieren</button></div>
-  <p class="mu">Code: <b class="tn">${esc(S.code)}</b></p></div>`;
+  <p class="mu">Code: <b class="tn">${esc(S.code)}</b></p></div>
+  <p class="mu ctr"><button class="b sm" data-act="signout">Abmelden</button></p>`;
 }
 
 function inviteLink() { const u = new URL(location.href); u.search = "?g=" + S.code; u.hash = ""; return u.toString(); }
@@ -403,7 +415,9 @@ async function act(e) {
   const t = e.target.closest("[data-act]"); if (!t) return;
   const a = t.dataset.act, st = S.store, code = S.code;
   try {
-    if (a === "view") { S.view = t.dataset.v; render(); }
+    if (a === "signin") { await st.signIn(); location.reload(); return; }
+    else if (a === "signout") { await st.signOut(); localStorage.removeItem("l26-tipp-code"); location.reload(); return; }
+    else if (a === "view") { S.view = t.dataset.v; render(); }
     else if (a === "filter") { S.filter = t.dataset.f; render(); }
     else if (a === "go") { const c = $("#tt-code").value.trim().toUpperCase(); if (c) await openGroup(c); }
     else if (a === "create") {

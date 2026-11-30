@@ -24,13 +24,12 @@ async function fireStore(cfg) {
   const app = initializeApp(cfg, "l26-tipp");
   const a = auth.getAuth(app);
   const db = fs.getFirestore(app);
-  const user = await new Promise((res, rej) => {
-    const off = auth.onAuthStateChanged(a, (u) => {
-      if (u) { off(); res(u); }
-    });
-    auth.signInAnonymously(a).catch(rej);
+  // Anmeldung mit Google (dasselbe Konto wie in der App).
+  await auth.getRedirectResult(a).catch(() => null);
+  const user = await new Promise((res) => {
+    const off = auth.onAuthStateChanged(a, (u) => { off(); res(u); });
   });
-  const uid = user.uid;
+  const uid = user ? user.uid : null;
   const d = (...p) => fs.doc(db, ...p);
   const c = (...p) => fs.collection(db, ...p);
   const ts = (ms) => (ms == null ? null : fs.Timestamp.fromMillis(ms));
@@ -44,6 +43,17 @@ async function fireStore(cfg) {
   return {
     kind: "firestore",
     uid,
+    userName: user ? user.displayName || "" : "",
+    async signIn() {
+      const p = new auth.GoogleAuthProvider();
+      p.setCustomParameters({ prompt: "select_account" });
+      try { await auth.signInWithPopup(a, p); }
+      catch (e) {
+        if (e.code === "auth/popup-blocked" || e.code === "auth/operation-not-supported-in-this-environment") await auth.signInWithRedirect(a, p);
+        else throw e;
+      }
+    },
+    async signOut() { await auth.signOut(a); },
     now: () => Date.now(),
     async getGroup(code) {
       const s = await fs.getDoc(d("tg", code));
@@ -145,6 +155,9 @@ function localStore() {
   return {
     kind: "local",
     uid,
+    userName: as,
+    async signIn() {},
+    async signOut() {},
     now,
     async getGroup(code) { const x = g(code); return x ? x.group : null; },
     watchGroup(code, cb) { return watch(() => { const x = g(code); cb(x ? x.group : null); }); },

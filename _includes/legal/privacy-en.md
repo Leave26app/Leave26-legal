@@ -71,7 +71,7 @@ The website **leave26app.github.io/Leave26-legal** is hosted on **GitHub Pages**
 - the name you enter when joining (a nickname is enough)
 - your predictions and answers to the bonus questions with a timestamp
 
-To tell players apart, the site signs you in **anonymously via Firebase Authentication**: your browser receives a random identifier, without an email address, password or Google account. Other players in your round see your predictions only once the match has started, and your bonus answers only after their deadline. Your name and points appear in your round's leaderboard. Anyone without the round's code or link sees none of this.
+To play, you sign in with your **Google account**, using the same Firebase account as in the app. Google provides us with the data listed in section 3.1 (user ID, email address, name, profile picture address). Other players see none of this, only the name you enter in the round yourself. Other players in your round see your predictions only once the match has started, and your bonus answers only after their deadline. Your name and points appear in your round's leaderboard. Anyone without the round's code or link sees none of this.
 
 The prediction game is free. There are no stakes and no prizes on the site. Odds are only used for scoring.
 
@@ -94,7 +94,7 @@ Legal basis (where the EU/EEA GDPR applies): performance of the contract with yo
 
 Leave26 uses **Google Firebase**, provided by Google Ireland Limited / Google LLC, as a processor:
 
-- **Firebase Authentication** – sign-in with Google in the app, anonymous sign-in in the website's prediction game
+- **Firebase Authentication** – sign-in with Google in the app and in the website's prediction game
 - **Cloud Firestore** – storage of your app data and the prediction rounds; our database is located in **Zurich, Switzerland (europe-west6)**
 
 Google may process data in other countries, including the USA. Such transfers are based on appropriate safeguards (e.g. the EU-U.S. and Swiss-U.S. Data Privacy Framework and/or standard contractual clauses). More information: [Firebase privacy and security](https://firebase.google.com/support/privacy).

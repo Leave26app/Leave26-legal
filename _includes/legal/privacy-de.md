@@ -63,7 +63,7 @@ Die Webseite **leave26app.github.io/Leave26-legal** wird über **GitHub Pages** 
 - den Namen, den du beim Mitspielen eingibst (ein Spitzname genügt)
 - deine Tipps und Antworten auf die Zusatzfragen mit Zeitpunkt
 
-Für die Zuordnung meldet dich die Seite über **Firebase Authentication anonym** an: Dein Browser erhält eine zufällige Kennung, ohne E-Mail-Adresse, ohne Passwort und ohne Google-Konto. Deine Tipps sehen die anderen Mitspieler deiner Tipprunde erst ab Spielbeginn, deine Antworten auf die Zusatzfragen ab deren Tippschluss. Name und Punkte erscheinen in der Rangliste deiner Tipprunde. Wer den Code oder Link der Tipprunde nicht hat, sieht nichts davon.
+Zum Mitspielen meldest du dich mit deinem **Google-Konto** an, über dasselbe Firebase-Konto wie in der App. Dabei erhalten wir von Google die Angaben aus Abschnitt 3.1 (Benutzer-ID, E-Mail-Adresse, Name, Adresse des Profilbilds). Die anderen Mitspieler sehen davon nichts, nur den Namen, den du in der Tipprunde selbst eingibst. Deine Tipps sehen die anderen Mitspieler deiner Tipprunde erst ab Spielbeginn, deine Antworten auf die Zusatzfragen ab deren Tippschluss. Name und Punkte erscheinen in der Rangliste deiner Tipprunde. Wer den Code oder Link der Tipprunde nicht hat, sieht nichts davon.
 
 Das Tippspiel ist kostenlos. Es gibt keinen Geldeinsatz und keine Preise über die Seite. Quoten dienen nur der Punktewertung.
 
@@ -82,7 +82,7 @@ Rechtsgrundlage (soweit die EU-DSGVO gilt): Erfüllung des Vertrags mit dir (Art
 
 Leave26 nutzt **Google Firebase** von Google Ireland Limited / Google LLC als Auftragsbearbeiter:
 
-- **Firebase Authentication**: Anmeldung mit Google in der App, anonyme Anmeldung im Tippspiel der Webseite
+- **Firebase Authentication**: Anmeldung mit Google in der App und im Tippspiel der Webseite
 - **Cloud Firestore**: Speicherung deiner App-Daten und der Tipprunden; unsere Datenbank liegt in **Zürich, Schweiz (europe-west6)**
 
 Google kann Daten auch in anderen Ländern bearbeiten, einschliesslich der USA. Solche Übermittlungen stützen sich auf geeignete Garantien (z. B. das EU-U.S. und das Swiss-U.S. Data Privacy Framework und/oder Standardvertragsklauseln). Mehr dazu: [Datenschutz und Sicherheit bei Firebase](https://firebase.google.com/support/privacy).
