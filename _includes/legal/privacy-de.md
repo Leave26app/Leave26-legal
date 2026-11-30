@@ -51,6 +51,22 @@ Für Freunde wird ein **öffentliches Profil** angelegt mit: Spielername, Anzeig
 
 Für Anfragen speichern wir, wer wen angefragt hat, den Status (offen oder angenommen) und die Spielernamen beider Seiten.
 
+### 3.5 Webseite: Turnier-Planer und Tippspiel
+
+Die Webseite **leave26app.github.io/Leave26-legal** wird über **GitHub Pages** (GitHub Inc.) bereitgestellt. Beim Aufruf bearbeitet GitHub technische Daten wie IP-Adresse, Browser und Zeitpunkt, um die Seite auszuliefern und abzusichern. Die Schriften liegen auf der Seite selbst; es gibt keine Werbung, keine Analyse-Tools und keine Cookies zu Tracking-Zwecken.
+
+**Turnier-Planer:** Dein Turnier (Spielernamen, Ergebnisse, Einstellungen) wird nur im Speicher deines Browsers (localStorage) abgelegt, nicht auf unseren Servern. Nutzt du die Funktion *Wetten vom Handy*, werden die eingegebenen Wetten (Name, Spiel, Einsatz in Schlucken) über den kostenlosen Dienst **ntfy.sh** an den Browser des Turnierleiters übermittelt. ntfy.sh speichert diese Nachrichten nur kurz zwischen.
+
+**Tippspiel:** Damit alle Mitspieler dieselbe Tipprunde sehen, speichert das Tippspiel in **Cloud Firestore** (siehe Abschnitt 5):
+
+- die Tipprunde (Name, Code, Regeln, Partien, Quoten, Ergebnisse)
+- den Namen, den du beim Mitspielen eingibst (ein Spitzname genügt)
+- deine Tipps und Antworten auf die Zusatzfragen mit Zeitpunkt
+
+Für die Zuordnung meldet dich die Seite über **Firebase Authentication anonym** an: Dein Browser erhält eine zufällige Kennung, ohne E-Mail-Adresse, ohne Passwort und ohne Google-Konto. Deine Tipps sehen die anderen Mitspieler deiner Tipprunde erst ab Spielbeginn, deine Antworten auf die Zusatzfragen ab deren Tippschluss. Name und Punkte erscheinen in der Rangliste deiner Tipprunde. Wer den Code oder Link der Tipprunde nicht hat, sieht nichts davon.
+
+Das Tippspiel ist kostenlos. Es gibt keinen Geldeinsatz und keine Preise über die Seite. Quoten dienen nur der Punktewertung.
+
 ## 4. Zwecke und Rechtsgrundlage
 
 Wir bearbeiten deine Daten nur, um:
@@ -66,10 +82,12 @@ Rechtsgrundlage (soweit die EU-DSGVO gilt): Erfüllung des Vertrags mit dir (Art
 
 Leave26 nutzt **Google Firebase** von Google Ireland Limited / Google LLC als Auftragsbearbeiter:
 
-- **Firebase Authentication**: Anmeldung mit Google
-- **Cloud Firestore**: Speicherung deiner App-Daten; unsere Datenbank liegt in **Zürich, Schweiz (europe-west6)**
+- **Firebase Authentication**: Anmeldung mit Google in der App, anonyme Anmeldung im Tippspiel der Webseite
+- **Cloud Firestore**: Speicherung deiner App-Daten und der Tipprunden; unsere Datenbank liegt in **Zürich, Schweiz (europe-west6)**
 
 Google kann Daten auch in anderen Ländern bearbeiten, einschliesslich der USA. Solche Übermittlungen stützen sich auf geeignete Garantien (z. B. das EU-U.S. und das Swiss-U.S. Data Privacy Framework und/oder Standardvertragsklauseln). Mehr dazu: [Datenschutz und Sicherheit bei Firebase](https://firebase.google.com/support/privacy).
+
+Für das Tippspiel lädt die Webseite die Firebase-Programmbibliothek von Servern von Google (gstatic.com).
 
 Leave26 verwendet **kein** Firebase Analytics, kein Google Analytics, keine Werbe-SDKs und keine anderen Tracking-Dienste.
 
@@ -89,6 +107,8 @@ Du kannst dein Konto jederzeit löschen:
 - **Ohne App:** siehe [Konto löschen]({{ '/delete-account/' | relative_url }})
 
 Wenn du dein Konto löschst, werden dein Leave26-Konto und alle zugehörigen App-Daten in der Cloud gelöscht, einschliesslich Spielername, öffentlichem Profil und Freundschaften, und die lokale Kopie auf dem Gerät entfernt. Reste in technischen Backups des Dienstleisters werden nach den Aufbewahrungsfristen von Google gelöscht.
+
+**Tippspiel:** Tipprunden löschen wir spätestens sechs Monate nach Ende des Turniers. Der Spielleiter kann Mitspieler vorher entfernen. Möchtest du, dass dein Name und deine Tipps früher gelöscht werden, schreib an **leave26@gmail.com** und nenne den Code der Tipprunde und deinen Namen.
 
 Wenn du dich nur abmeldest, bleiben deine Daten in deinem Konto und werden bei der nächsten Anmeldung wiederhergestellt.
 

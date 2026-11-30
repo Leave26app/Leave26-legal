@@ -59,6 +59,24 @@ For friends, a **public profile** is created containing: player name, display na
 
 For requests we store who requested whom, the status (pending or accepted) and both player names.
 
+### 3.5 Website: tournament planner and prediction game
+
+The website **leave26app.github.io/Leave26-legal** is hosted on **GitHub Pages** (GitHub Inc.). When you visit it, GitHub processes technical data such as IP address, browser and time to deliver and secure the site. Fonts are served from the site itself; there is no advertising, no analytics and no tracking cookies.
+
+**Tournament planner:** Your tournament (player names, results, settings) is stored only in your browser's storage (localStorage), not on our servers. If you use *bets from the phone*, the bets entered (name, match, stake in sips) are sent via the free service **ntfy.sh** to the organiser's browser. ntfy.sh only caches these messages briefly.
+
+**Prediction game:** So that all players see the same round, the prediction game stores in **Cloud Firestore** (see section 5):
+
+- the round (name, code, rules, matches, odds, results)
+- the name you enter when joining (a nickname is enough)
+- your predictions and answers to the bonus questions with a timestamp
+
+To tell players apart, the site signs you in **anonymously via Firebase Authentication**: your browser receives a random identifier, without an email address, password or Google account. Other players in your round see your predictions only once the match has started, and your bonus answers only after their deadline. Your name and points appear in your round's leaderboard. Anyone without the round's code or link sees none of this.
+
+The prediction game is free. There are no stakes and no prizes on the site. Odds are only used for scoring.
+
+---
+
 ## 4. Purposes and Legal Basis
 
 We process your data only to:
@@ -76,10 +94,12 @@ Legal basis (where the EU/EEA GDPR applies): performance of the contract with yo
 
 Leave26 uses **Google Firebase**, provided by Google Ireland Limited / Google LLC, as a processor:
 
-- **Firebase Authentication** – sign-in with Google
-- **Cloud Firestore** – storage of your app data; our database is located in **Zurich, Switzerland (europe-west6)**
+- **Firebase Authentication** – sign-in with Google in the app, anonymous sign-in in the website's prediction game
+- **Cloud Firestore** – storage of your app data and the prediction rounds; our database is located in **Zurich, Switzerland (europe-west6)**
 
 Google may process data in other countries, including the USA. Such transfers are based on appropriate safeguards (e.g. the EU-U.S. and Swiss-U.S. Data Privacy Framework and/or standard contractual clauses). More information: [Firebase privacy and security](https://firebase.google.com/support/privacy).
+
+For the prediction game, the website loads the Firebase library from Google servers (gstatic.com).
 
 Leave26 does **not** use Firebase Analytics, Google Analytics, advertising SDKs or other tracking services.
 
@@ -103,6 +123,8 @@ You can delete your account at any time:
 - **Without the app:** see [Delete your account]({{ '/delete-account/' | relative_url }})
 
 When you delete your account, your Leave26 account and all associated app data in the cloud are deleted, including your player name, public profile and friendships, and the local copy on the device is removed. Residual copies in the service provider's technical backups are deleted according to Google's retention periods.
+
+**Prediction game:** We delete prediction rounds no later than six months after the tournament ends. The organiser can remove players earlier. If you want your name and predictions deleted sooner, email **leave26@gmail.com** with the round's code and your name.
 
 If you only sign out, your data remains in your account and is restored when you sign in again.
 

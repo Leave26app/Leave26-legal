@@ -93,6 +93,7 @@ async function fireStore(cfg) {
     async join(code, name) {
       await fs.setDoc(d("tg", code, "p", uid), { name, t: fs.serverTimestamp() });
     },
+    async removePlayer(code, u) { await fs.deleteDoc(d("tg", code, "p", u)); },
     async getMine(code) {
       const s = await fs.getDoc(d("tg", code, "my", uid));
       return s.exists() ? s.data().tips || {} : {};
@@ -163,6 +164,7 @@ function localStore() {
       return watch(() => { const x = g(code); cb(x ? Object.entries(x.p).map(([u, v]) => ({ uid: u, ...v })) : []); });
     },
     async join(code, name) { upd(code, (x) => { x.p[uid] = { name }; }); },
+    async removePlayer(code, u) { upd(code, (x) => { delete x.p[u]; }); },
     async getMine(code) {
       const x = g(code); const out = {};
       if (x) for (const [mid, tips] of Object.entries(x.t)) if (tips[uid]) out[mid] = tips[uid];

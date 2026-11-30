@@ -193,6 +193,7 @@ function viewJoin() {
   return `<div class="card"><h2>${esc(S.group.name)}</h2>
   <p>Mit welchem Namen spielst du mit?</p>
   <div class="row"><input id="tt-myname" maxlength="24" placeholder="Dein Name" style="flex:1"><button class="b p" data-act="join">Mitspielen</button></div>
+  <p class="mu">Ein Spitzname genügt. Name und Tipps sehen nur die Mitspieler dieser Runde, siehe <a href="../privacy-policy/">Datenschutz</a>.</p>
   <p class="mu">${S.players.length} ${S.players.length === 1 ? "Person spielt" : "Personen spielen"} schon mit.</p></div>`;
 }
 
@@ -330,7 +331,8 @@ function viewAdmin() {
   const R = rules();
   let h = `<div class="card"><h2>Einladen</h2>
   <div class="row"><input readonly id="tt-link" value="${esc(inviteLink())}" style="flex:1"><button class="b" data-act="copy">Kopieren</button></div>
-  <p class="mu">${S.players.length} Mitspieler: ${S.players.map((p) => esc(p.name)).join(", ")}</p></div>`;
+  <p class="mu">${S.players.length} Mitspieler</p>
+  <div class="ot">${S.players.map((p) => `<span class="chip">${esc(p.name)}${p.uid === S.store.uid ? "" : ` <button class="x" title="Entfernen" data-act="kick" data-u="${p.uid}">×</button>`}</span>`).join("")}</div></div>`;
 
   h += `<details class="card"${S.matches.length ? "" : " open"}><summary><b>Partien einfügen</b></summary>
   <p class="mu">Kopier die Paarungen der 1. Runde in der Reihenfolge des Turnierbaums, eine Partie pro Zeile, zum Beispiel <code>Littler – Gegner 1,15 5,50</code>. Datum- und Uhrzeitzeilen werden erkannt. Bei 64 Partien baut die Seite den ganzen WM-Turnierbaum.</p>
@@ -470,6 +472,10 @@ async function act(e) {
       const v = fromLocalInput($("#tt-allstart").value); if (!v) return toast("Wähl Datum und Uhrzeit.");
       const p = {}; S.matches.filter((m) => m.round === S.adminRound && !started(m)).forEach((m) => (p[m.id] = { start: v }));
       await st.updateMatches(code, p); toast("Beginn gesetzt.");
+    }
+    else if (a === "kick") {
+      if (!confirmInline(t, "Wirklich?")) return;
+      await st.removePlayer(code, t.dataset.u); toast("Mitspieler entfernt.");
     }
     else if (a === "lock") { await st.updateMatches(code, { [t.dataset.m]: { locked: true } }); }
     else if (a === "result") { await setResult(t.dataset.m, t.dataset.s.split(":").map(Number)); }
