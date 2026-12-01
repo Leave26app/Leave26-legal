@@ -30,7 +30,7 @@ h2{font:800 clamp(38px,5.4vw,64px)/.95 var(--display);color:var(--ink);margin:0 
 .readout .num span{font-size:18px;font-weight:600;color:var(--muted);margin-left:8px;letter-spacing:.02em}
 .darts{display:flex;gap:8px;margin-top:14px;min-height:40px;flex-wrap:wrap}
 .dart{font:700 20px/1 var(--display);letter-spacing:.03em;padding:10px 14px;border-radius:10px;background:var(--panel-up);color:var(--ink);border:1px solid var(--line)}
-.dart.finish{background:var(--brand);color:#fff;border-color:transparent}
+.dart.finish{background:var(--brand) border-box;color:#fff;border-color:transparent}
 .panel{display:grid;grid-template-columns:minmax(260px,.7fr) 1.3fr;gap:clamp(20px,4vw,48px);background:var(--panel);border:1px solid var(--line);border-radius:22px;padding:clamp(20px,3vw,30px);margin-bottom:28px;scroll-margin-top:16px}
 .panel .readout{min-width:0;background:none;border:0;padding:0}
 .guide{border-left:1px solid var(--line);padding-left:clamp(20px,4vw,48px);min-height:120px}
@@ -39,7 +39,8 @@ h2{font:800 clamp(38px,5.4vw,64px)/.95 var(--display);color:var(--ink);margin:0 
 .guide p{margin:0 0 10px;max-width:62ch;font-size:16px;line-height:1.6}
 .guide b{color:var(--ink);font-weight:700}
 .guide b.d{color:var(--cyan)}
-.guide .none{color:var(--muted);font-size:15px}
+.panel.noguide{grid-template-columns:1fr}
+.panel.noguide .guide{display:none}
 .alt-toggle{display:flex;align-items:center;gap:10px;margin-top:8px;background:none;border:0;border-top:1px solid var(--line);width:100%;padding:14px 0 4px;color:var(--cyan);font:700 15px/1 var(--body);cursor:pointer;text-align:left}
 .alt-toggle .count{margin-left:auto;color:var(--muted);border:1px solid var(--line);border-radius:8px;padding:3px 9px;font-size:13px}
 .alt-list{display:flex;flex-direction:column;gap:8px;margin-top:10px}
@@ -50,6 +51,11 @@ h2{font:800 clamp(38px,5.4vw,64px)/.95 var(--display);color:var(--ink);margin:0 
 .cell:hover{border-color:var(--c,var(--cyan));color:var(--ink)}
 .cell.seen{background:color-mix(in srgb,var(--c) 22%,var(--panel));border-color:color-mix(in srgb,var(--c) 45%,var(--line));color:var(--ink)}
 .cell[aria-pressed="true"]{background:var(--c,var(--cyan));border-color:transparent;color:var(--ct,#fff)}
+
+/* X01 */
+.x01{padding:clamp(56px,8vw,104px) 0;border-top:1px solid var(--line)}
+.x01-grid{display:grid;grid-template-columns:1.2fr .8fr;gap:clamp(32px,6vw,80px);align-items:center}
+.x01 p{max-width:48ch}
 
 /* Ränge */
 .ranks{padding:clamp(56px,8vw,104px) 0;border-top:1px solid var(--line)}
@@ -72,7 +78,7 @@ h2{font:800 clamp(38px,5.4vw,64px)/.95 var(--display);color:var(--ink);margin:0 
 .facts strong{display:block;color:var(--ink);font-weight:600}
 
 @media (max-width:900px){
-  .hero,.ranks-grid,.account-grid{grid-template-columns:1fr}
+  .hero,.ranks-grid,.account-grid,.x01-grid{grid-template-columns:1fr}
   .board-head{grid-template-columns:1fr}
   .readout{min-width:0}
   .panel{grid-template-columns:1fr}
@@ -120,6 +126,24 @@ h2{font:800 clamp(38px,5.4vw,64px)/.95 var(--display);color:var(--ink);margin:0 
         <div class="guide" id="ro-guide" aria-live="polite"></div>
       </div>
       <div class="grid" id="grid" role="group" aria-label="Checkouts 170 bis 2"></div>
+    </section>
+
+    <section class="x01" aria-labelledby="x01-title">
+      <div class="x01-grid">
+        <div>
+          <h2 id="x01-title" data-i18n="x01Title">X01 mit Checkout-Hilfe.</h2>
+          <p data-i18n="x01Text">301, 501 oder 701: allein, gegen Freunde, Gäste oder einen Bot mit dem Average, den du willst. Leave26 zählt mit, zeigt dir bei jedem Rest einen Checkout-Weg und hakt geschaffte Checkouts automatisch in deiner Sammlung ab.</p>
+          <ul class="facts">
+            <li><strong data-i18n="x1t">Live-Average</strong><span data-i18n="x1">Leg-Average, Match-Average und First 9 siehst du schon während des Spiels.</span></li>
+            <li><strong data-i18n="x2t">Die Wege aus dem Checkout-Guide</strong><span data-i18n="x2">Ab 41 schlägt dir das Spiel genau die Wege vor, die oben erklärt sind.</span></li>
+            <li><strong data-i18n="x3t">Gegen dein altes Ich</strong><span data-i18n="x3">Tritt gegen ein früheres Spiel von dir an und sieh, ob du besser geworden bist.</span></li>
+            <li><strong data-i18n="x4t">Auch Cricket</strong><span data-i18n="x4">Standard, Cut-Throat und mehr, mit MPR-Statistik.</span></li>
+          </ul>
+        </div>
+        <figure class="phone" style="margin:0">
+          <img src="{{ '/assets/img/x01.webp' | relative_url }}" width="408" height="843" loading="lazy" alt="X01-Spiel in Leave26 gegen einen Bot, Rest 40 mit Checkout-Vorschlag D20 und Live-Average" data-i18n-alt="altX01">
+        </figure>
+      </div>
     </section>
 
     <section class="ranks" aria-labelledby="ranks-title">
@@ -182,8 +206,15 @@ h2{font:800 clamp(38px,5.4vw,64px)/.95 var(--display);color:var(--ink);margin:0 
       cta:"Free on Google Play", ctaBoard:"Browse checkout routes",
       boardTitle:"162 checkouts. How many have you hit?",
       boardText:"Every number from 2 to 170 that can be checked out. Tap a number to see the route. From 41 up I also explain how I play it and what to do when your first dart misses.",
-      guideLabel:"HOW I PLAY {n}", guideShow:"Show alternatives", guideHide:"Hide alternatives", guideNone:"Below 41 the route says it all: one or two darts, straight onto the double.",
+      guideLabel:"HOW I PLAY {n}", guideShow:"Show alternatives", guideHide:"Hide alternatives",
       ranksTitle:"From Rookie to nine-darter ready.",
+      x01Title:"X01 with checkout help.",
+      x01Text:"301, 501 or 701: on your own, against friends, guests or a bot with the average you choose. Leave26 keeps score, shows you a checkout route for every finish and ticks off checkouts you hit in your collection automatically.",
+      x1t:"Live average", x1:"Leg average, match average and first 9 while you play.",
+      x2t:"The routes from the checkout guide", x2:"From 41 up, the game suggests exactly the routes explained above.",
+      x3t:"Against your old self", x3:"Play against one of your earlier games and see if you've improved.",
+      x4t:"Cricket too", x4:"Standard, Cut-Throat and more, with MPR stats.",
+      altX01:"X01 game in Leave26 against a bot, 40 left with checkout suggestion D20 and live average",
       ranksText:"Every checkout, every 180 and every goal you reach earns XP. Each level raises your rank, and your profile shows how far you've come.",
       xp1:"Log a checkout", xp2:"Tick off a new checkout", xp3:"High finish (100+)", xp4:"Big Fish (170)", xp5:"Throw a 180", xp6:"Reach your own goal",
       r2:"Pub Ace", r3:"Club Player", r4:"League Player", r5:"County Player", r6:"Pro", r7:"Nine-Darter Ready",
@@ -202,7 +233,6 @@ h2{font:800 clamp(38px,5.4vw,64px)/.95 var(--display);color:var(--ink);margin:0 
   document.querySelectorAll("[data-i18n-alt]").forEach(function(el){ de[el.dataset.i18nAlt] = el.alt; });
   de.maxLabel = "Big Fish"; de.bogey = "Kein Checkout"; de.darts = "Darts"; de.dart1 = "Dart";
   de.guideLabel = "SO SPIELE ICH DIE {n}"; de.guideShow = "Alternativen ansehen"; de.guideHide = "Alternativen ausblenden";
-  de.guideNone = "Unter 41 sagt der Weg schon alles: ein oder zwei Darts, direkt aufs Doppel.";
   T.de = de;
 
   var lang = "de";
@@ -296,11 +326,8 @@ h2{font:800 clamp(38px,5.4vw,64px)/.95 var(--display);color:var(--ink);margin:0 
   function renderGuide(n){
     var g = GUIDE[n];
     guideBox.innerHTML = "";
-    if (!g) {
-      var p0 = document.createElement("p"); p0.className = "none"; p0.textContent = t("guideNone");
-      guideBox.appendChild(p0);
-      return;
-    }
+    document.getElementById("panel").classList.toggle("noguide", !g);
+    if (!g) return;
     var label = document.createElement("div"); label.className = "label";
     label.textContent = t("guideLabel").replace("{n}", n);
     guideBox.appendChild(label);
