@@ -24,7 +24,9 @@ function draw(me) {
 if (top) {
   const c = wasSignedIn() ? cached() : null;
   draw(c);
-  if (wasSignedIn()) {
+  // Auf Tippspiel und Profil wird Firebase ohnehin geladen: dort immer prüfen.
+  const fbPage = /\/(tippspiel|profil)\//.test(location.pathname);
+  if (wasSignedIn() || fbPage) {
     currentUser().then(async (u) => {
       if (!u) return draw(null);
       const p = await myProfile().catch(() => null);
