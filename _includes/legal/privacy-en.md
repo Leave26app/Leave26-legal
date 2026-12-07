@@ -73,7 +73,9 @@ The website **leave26app.github.io/Leave26-legal** is hosted on **GitHub Pages**
 
 To play, you sign in with your **Google account**, using the same Firebase account as in the app. Google provides us with the data listed in section 3.1 (user ID, email address, name, profile picture address). Other players see none of this, only the name you enter in the round yourself. Other players in your round see your predictions only once the match has started, and your bonus answers only after their deadline. Your name and points appear in your round's leaderboard. Anyone without the round's code or link sees none of this.
 
-In your browser's storage (localStorage) the prediction game only remembers the code of your round. If you install the prediction game as a web app on your home screen, no additional data is collected.
+So that you land in your round on any device after signing in, we store a list of your rounds with your account (code, name, whether you are the organiser). Only you can read it. In your browser's storage (localStorage) the website remembers the code of the last round you opened, plus your name and profile picture for the profile button.
+
+**Profile page:** When you are signed in, the page */profil/* shows your public profile from the app (see 3.4) and your rounds. Only you see this page with your data. If you install the prediction game as a web app on your home screen, no additional data is collected.
 
 The prediction game is free. There are no stakes and no prizes on the site. Odds are only used for scoring.
 
@@ -101,7 +103,7 @@ Leave26 uses **Google Firebase**, provided by Google Ireland Limited / Google LL
 
 Google may process data in other countries, including the USA. Such transfers are based on appropriate safeguards (e.g. the EU-U.S. and Swiss-U.S. Data Privacy Framework and/or standard contractual clauses). More information: [Firebase privacy and security](https://firebase.google.com/support/privacy).
 
-For the prediction game, the website loads the Firebase library from Google servers (gstatic.com).
+For sign-in, the profile and the prediction game, the website loads the Firebase library from Google servers (gstatic.com). This only happens on the profile page, in the prediction game and, if you are signed in, on the other pages for the profile button at the top right.
 
 Leave26 does **not** use Firebase Analytics, Google Analytics, advertising SDKs or other tracking services.
 

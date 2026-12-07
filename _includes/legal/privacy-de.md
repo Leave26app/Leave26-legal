@@ -65,7 +65,9 @@ Die Webseite **leave26app.github.io/Leave26-legal** wird über **GitHub Pages** 
 
 Zum Mitspielen meldest du dich mit deinem **Google-Konto** an, über dasselbe Firebase-Konto wie in der App. Dabei erhalten wir von Google die Angaben aus Abschnitt 3.1 (Benutzer-ID, E-Mail-Adresse, Name, Adresse des Profilbilds). Die anderen Mitspieler sehen davon nichts, nur den Namen, den du in der Tipprunde selbst eingibst. Deine Tipps sehen die anderen Mitspieler deiner Tipprunde erst ab Spielbeginn, deine Antworten auf die Zusatzfragen ab deren Tippschluss. Name und Punkte erscheinen in der Rangliste deiner Tipprunde. Wer den Code oder Link der Tipprunde nicht hat, sieht nichts davon.
 
-Im Speicher deines Browsers (localStorage) merkt sich das Tippspiel nur den Code deiner Tipprunde. Installierst du das Tippspiel als Web-App auf dem Startbildschirm, werden dabei keine zusätzlichen Daten erhoben.
+Damit du nach der Anmeldung auf jedem Gerät direkt in deiner Tipprunde bist, speichern wir zu deinem Konto eine Liste deiner Tipprunden (Code, Name, ob du Spielleiter bist). Nur du kannst sie lesen. Im Speicher deines Browsers (localStorage) merkt sich die Webseite den Code der zuletzt geöffneten Tipprunde sowie Name und Profilbild für den Profil-Knopf.
+
+**Profilseite:** Bist du angemeldet, zeigt die Seite */profil/* dein öffentliches Profil aus der App (siehe 3.4) und deine Tipprunden. Nur du siehst diese Seite mit deinen Daten. Installierst du das Tippspiel als Web-App auf dem Startbildschirm, werden dabei keine zusätzlichen Daten erhoben.
 
 Das Tippspiel ist kostenlos. Es gibt keinen Geldeinsatz und keine Preise über die Seite. Quoten dienen nur der Punktewertung.
 
@@ -89,7 +91,7 @@ Leave26 nutzt **Google Firebase** von Google Ireland Limited / Google LLC als Au
 
 Google kann Daten auch in anderen Ländern bearbeiten, einschliesslich der USA. Solche Übermittlungen stützen sich auf geeignete Garantien (z. B. das EU-U.S. und das Swiss-U.S. Data Privacy Framework und/oder Standardvertragsklauseln). Mehr dazu: [Datenschutz und Sicherheit bei Firebase](https://firebase.google.com/support/privacy).
 
-Für das Tippspiel lädt die Webseite die Firebase-Programmbibliothek von Servern von Google (gstatic.com).
+Für die Anmeldung, das Profil und das Tippspiel lädt die Webseite die Firebase-Programmbibliothek von Servern von Google (gstatic.com). Das geschieht nur auf der Profilseite, im Tippspiel und, wenn du angemeldet bist, auf den übrigen Seiten für den Profil-Knopf oben rechts.
 
 Leave26 verwendet **kein** Firebase Analytics, kein Google Analytics, keine Werbe-SDKs und keine anderen Tracking-Dienste.
 

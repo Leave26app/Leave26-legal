@@ -1,0 +1,34 @@
+---
+layout: default
+title: Profile
+title_de: Profil
+description: Dein Leave26-Profil und deine Tipprunden.
+permalink: /profil/
+---
+<style>
+.pf{max-width:640px;margin:0 auto;padding:32px 0 64px}
+.pf .card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:22px;margin:0 0 16px}
+.pf h2{font:700 22px/1.2 var(--display);letter-spacing:.02em;color:var(--ink);margin:0 0 12px}
+.pf .mu{color:var(--muted);font-size:15px}
+.pf .b{display:inline-flex;align-items:center;justify-content:center;gap:8px;font:600 15px/1 var(--body);padding:12px 18px;border-radius:12px;border:1px solid var(--line);background:var(--panel-up);color:var(--ink);text-decoration:none;cursor:pointer}
+.pf .b.p{background:var(--cyan);border-color:var(--cyan);color:var(--night)}
+.pf .b:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+.pf .hero{text-align:center;padding:30px 22px 24px}
+.pf .av{width:104px;height:104px;border-radius:50%;display:block;margin:0 auto 14px;background:var(--panel-up);object-fit:cover}
+.pf .nm{font:800 30px/1.1 var(--display);color:var(--ink);margin:0}
+.pf .rk{font-weight:800;color:var(--cyan);margin:6px 0 0}
+.pf .tiles{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:22px 0 0;text-align:left}
+.pf .tile{background:var(--panel-up);border-radius:14px;padding:16px;min-height:104px;display:flex;flex-direction:column;justify-content:space-between}
+.pf .tile svg{width:22px;height:22px;color:var(--cyan)}
+.pf .tile b{font:800 28px/1 var(--body);color:var(--ink)}
+.pf .tile span{font-size:12px;font-weight:700;color:var(--muted)}
+.pf .wk{margin:16px 0 0;font-size:14px;color:var(--ink-2)}
+.pf .grp{display:grid;gap:8px}
+.pf .grp a{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 16px;border-radius:12px;background:var(--panel-up);color:var(--ink);text-decoration:none;border:1px solid transparent}
+.pf .grp a:hover{border-color:var(--cyan)}
+.pf .grp small{color:var(--muted);font-size:13px;white-space:nowrap}
+.pf .acc{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}
+.pf .note{border-left:3px solid var(--cyan);padding:2px 0 2px 12px;margin:16px 0 0;text-align:left}
+</style>
+<div class="wrap"><div class="pf" id="pf"><p class="mu">Lädt …</p></div></div>
+<script type="module" src="{{ '/assets/profil.js' | relative_url }}?v=20261207-1700"></script>

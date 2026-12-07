@@ -85,3 +85,13 @@
 .tt .bm em{position:absolute;right:8px;top:0;line-height:22px;font-style:normal;font-weight:800;font-size:13px}
 .tt .bn{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:4px}
 .tt .bn i{font-style:normal;font-size:12px;padding:2px 8px;border-radius:999px;background:rgba(255,255,255,.07);color:var(--ink-2,#cfd3e6)}
+
+/* Kontextleiste: in welcher Tipprunde bin ich? */
+.tt .ctx{display:flex;align-items:center;gap:12px;justify-content:space-between;padding:12px 14px;margin:0 0 12px;border-radius:14px;background:rgba(0,217,245,.07);border:1px solid rgba(0,217,245,.25)}
+.tt .ctx-l{display:flex;flex-direction:column;min-width:0;line-height:1.35}
+.tt .ctx-l>b{font-size:18px;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tt .ctx-l .mu{font-size:13px}
+.tt .ctx-l .mu b{color:#fff}
+.tt .ctx-sw{max-width:44%;flex:none}
+.tt .myg{display:grid;gap:8px}
+.tt .myg .b{display:flex;justify-content:space-between;align-items:center;text-align:left;padding:12px 14px}

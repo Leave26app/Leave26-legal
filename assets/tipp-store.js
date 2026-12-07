@@ -18,19 +18,8 @@ export async function openStore() {
 /* Firestore                                                           */
 /* ------------------------------------------------------------------ */
 async function fireStore(cfg) {
-  const [{ initializeApp }, auth, fs] = await Promise.all([
-    import(SDK + "firebase-app.js"),
-    import(SDK + "firebase-auth.js"),
-    import(SDK + "firebase-firestore.js"),
-  ]);
-  const app = initializeApp(cfg, "l26-tipp");
-  const a = auth.getAuth(app);
-  const db = fs.getFirestore(app);
-  // Anmeldung mit Google (dasselbe Konto wie in der App).
-  await auth.getRedirectResult(a).catch(() => null);
-  const user = await new Promise((res) => {
-    const off = auth.onAuthStateChanged(a, (u) => { off(); res(u); });
-  });
+  const L = await import("./l26-auth.js");
+  const { auth, a, fs, db, user } = await L.firebase();
   const uid = user ? user.uid : null;
   const d = (...p) => fs.doc(db, ...p);
   const c = (...p) => fs.collection(db, ...p);
@@ -47,16 +36,15 @@ async function fireStore(cfg) {
     uid,
     userName: user ? user.displayName || "" : "",
     email: user ? user.email || "" : "",
-    async signIn() {
-      const p = new auth.GoogleAuthProvider();
-      p.setCustomParameters({ prompt: "select_account" });
-      try { await auth.signInWithPopup(a, p); }
-      catch (e) {
-        if (e.code === "auth/popup-blocked" || e.code === "auth/operation-not-supported-in-this-environment") await auth.signInWithRedirect(a, p);
-        else throw e;
-      }
+    async signIn() { await L.signIn(); },
+    async signOut() { await L.signOut(); },
+    async myGroups() { return await L.myGroups(); },
+    async rememberGroup(code, info) {
+      await fs.setDoc(d("tu", uid), { groups: { [code]: { ...info, t: fs.serverTimestamp() } }, last: code }, { merge: true });
     },
-    async signOut() { await auth.signOut(a); },
+    async forgetGroup(code) {
+      await fs.updateDoc(d("tu", uid), { [`groups.${code}`]: fs.deleteField() }).catch(() => {});
+    },
     now: () => Date.now(),
     async getGroup(code) {
       const s = await fs.getDoc(d("tg", code));
@@ -176,6 +164,9 @@ function localStore(o = {}) {
     userName: as,
     async signIn() {},
     async signOut() {},
+    async myGroups() { const all = load(); const out = {}; for (const [k, x] of Object.entries(all)) if (x && x.p && x.p[uid]) out[k] = { name: x.group.name, admin: x.group.admin === uid }; return out; },
+    async rememberGroup() {},
+    async forgetGroup() {},
     now,
     async getGroup(code) { const x = g(code); return x ? x.group : null; },
     watchGroup(code, cb) { return watch(() => { const x = g(code); cb(x ? x.group : null); }); },

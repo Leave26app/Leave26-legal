@@ -2,7 +2,7 @@
 {%- assign title_de = page.title_de | default: page.title -%}
 {%- assign title_en = page.title -%}
 {%- unless page.full_title -%}{%- assign title_de = title_de | append: " – Leave26" -%}{%- assign title_en = title_en | append: " – Leave26" -%}{%- endunless -%}
-<html lang="de" data-title-de="{{ title_de }}" data-title-en="{{ title_en }}">
+<html lang="de" data-base="{{ site.baseurl }}" data-title-de="{{ title_de }}" data-title-en="{{ title_en }}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -57,5 +57,7 @@
   </div>
 </footer>
 <script src="{{ '/assets/site.js' | relative_url }}"></script>
+<script src="{{ '/assets/tipp-config.js' | relative_url }}"></script>
+<script type="module" src="{{ '/assets/l26-header.js' | relative_url }}?v=20261207-1700"></script>
 </body>
 </html>

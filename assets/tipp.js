@@ -1,5 +1,5 @@
 // Leave26 Tippspiel – Tipprunde mit Quoten für Darts-Turniere (WM).
-import { openStore } from "./tipp-store.js?v=20261207-1650";
+import { openStore } from "./tipp-store.js?v=20261207-1700";
 
 /* ------------------------------------------------------------------ */
 /* Turnierformat                                                       */
@@ -14,7 +14,7 @@ const WM = [
   { r: 6, name: "Halbfinale", first: 6 },
   { r: 7, name: "Finale", first: 7 },
 ];
-const PAGE_VERSION = "07.12. 16:50";
+const PAGE_VERSION = "07.12. 17:00";
 const DEFAULT_RULES = { exact: 1, exactCap: null, fallback: 1.5, champ: 10, sf: 3, nine: 3 };
 const NINE = [["0", "Keiner"], ["1", "Genau einer"], ["2+", "Zwei oder mehr"]];
 
@@ -201,8 +201,24 @@ async function boot() {
   catch (e) { root().innerHTML = `<div class="card"><b>Anmeldung fehlgeschlagen.</b><p class="mu">${esc(e.message)}</p></div>`; return; }
   if (!S.store.uid) { render(); return; }
   const q = new URLSearchParams(location.search);
-  const code = (q.get("g") || (S.store.kind === "demo" ? S.store.demoCode : localStorage.getItem("l26-tipp-code")) || "").toUpperCase();
-  if (code) await openGroup(code, false); else render();
+  S.myGroups = S.store.myGroups ? await S.store.myGroups().catch(() => ({})) : {};
+  let code = (q.get("g") || (S.store.kind === "demo" ? S.store.demoCode : q.has("start") ? "" : localStorage.getItem("l26-tipp-code")) || "").toUpperCase();
+  // Ohne Link: direkt in die zuletzt genutzte eigene Tipprunde.
+  if (!code && !q.has("start")) code = lastGroup() || "";
+  if (code) await openGroup(code, !q.get("g")); else render();
+}
+
+const tms = (t) => (t && t.toMillis ? t.toMillis() : +t || 0);
+function lastGroup() {
+  const e = Object.entries(S.myGroups || {});
+  return e.length ? e.sort((a, b) => tms(b[1].t) - tms(a[1].t))[0][0] : null;
+}
+async function remember() {
+  if (!S.code || !me() || S.remembered === S.code || !S.store.rememberGroup) return;
+  S.remembered = S.code;
+  const info = { name: S.group.name || S.code, admin: isAdmin() };
+  S.myGroups = { ...(S.myGroups || {}), [S.code]: { ...info, t: Date.now() } };
+  await S.store.rememberGroup(S.code, info).catch((e) => console.warn("Tipprunde nicht gemerkt", e));
 }
 
 async function openGroup(code, push = true) {
@@ -210,12 +226,13 @@ async function openGroup(code, push = true) {
   const g = await S.store.getGroup(code).catch(() => null);
   if (!g) { S.code = null; localStorage.removeItem("l26-tipp-code"); toast("Diese Tipprunde gibt es nicht. Prüf den Code."); return; }
   S.code = code; S.group = g;
+  S.players = []; S.matches = []; S.bonusAll = null; S.ovTips = {}; S.openTips = {}; S.preview = null; S.oddsPreview = null;
   if (S.store.kind !== "demo") localStorage.setItem("l26-tipp-code", code);
   if (push) { const u = new URL(location.href); u.searchParams.set("g", code); history.replaceState(null, "", u); }
   S.subs.push(S.store.watchGroup(code, (x) => { S.group = x; loadBonusAll(); render(); }));
   S.subs.push(S.store.watchMatches(code, (l) => { S.matches = l.sort((a, b) => a.round - b.round || a.no - b.no); render(); }));
   S.playersLoaded = false;
-  S.subs.push(S.store.watchPlayers(code, (l) => { S.players = l; S.playersLoaded = true; render(); }));
+  S.subs.push(S.store.watchPlayers(code, (l) => { S.players = l; S.playersLoaded = true; remember(); render(); }));
   S.mine = await S.store.getMine(code).catch(() => ({}));
   S.bonus = await S.store.getBonus(code).catch(() => null);
   render();
@@ -246,6 +263,7 @@ function render() {
   else if (!S.playersLoaded || !S.group) h += `<p class="mu">Lädt …</p>`;
   else if (!me()) h += viewJoin();
   else {
+    h += ctxBar();
     const tabs = [["tipp", "Tippen"], ["ov", "Übersicht"], ["rang", "Rangliste"], ["bonus", "Zusatzfragen"], ["regeln", "Regeln"]];
     if (isAdmin()) tabs.push(["admin", "Spielleiter"]);
     h += `<nav class="tt-nav">${tabs.map(([k, t]) => `<button data-act="view" data-v="${k}" class="${S.view === k ? "on" : ""}">${t}</button>`).join("")}</nav>`;
@@ -253,6 +271,12 @@ function render() {
   }
   v.innerHTML = h;
   for (const [id, val] of Object.entries(kept)) { const el = document.getElementById(id); if (el && !el.value) el.value = val; }
+}
+
+function ctxBar() {
+  const others = Object.entries(S.myGroups || {}).filter(([k]) => k !== S.code);
+  return `<div class="ctx"><div class="ctx-l"><span class="mu">Tipprunde</span><b>${esc(S.group.name || S.code)}</b><span class="mu">Code ${esc(S.code)} · du spielst als <b>${esc(me()?.name || "–")}</b>${isAdmin() ? " · Spielleiter" : ""}</span></div>
+  ${others.length ? `<select class="ctx-sw" data-chg="switchto" aria-label="Tipprunde wechseln"><option value="">Wechseln …</option>${others.map(([k, x]) => `<option value="${esc(k)}">${esc(x.name || k)} (${esc(k)})</option>`).join("")}<option value="__new">Neue Tipprunde / Code eingeben</option></select>` : `<button class="b sm" data-act="switch">Wechseln</button>`}</div>`;
 }
 
 function viewLogin() {
@@ -265,7 +289,9 @@ function viewLogin() {
 }
 
 function viewStart() {
-  return `<div class="grid">
+  const mine = Object.entries(S.myGroups || {}).sort((a, b) => tms(b[1].t) - tms(a[1].t));
+  const list = mine.length ? `<div class="card"><h2>Deine Tipprunden</h2><div class="myg">${mine.map(([k, x]) => `<button class="b" data-act="open" data-c="${esc(k)}"><b>${esc(x.name || k)}</b><span class="mu">${esc(k)}${x.admin ? " · Spielleiter" : ""}</span></button>`).join("")}</div></div>` : "";
+  return list + `<div class="grid">
   <div class="card"><h2>Tipprunde beitreten</h2>
     <p class="mu">Du hast einen Link oder Code bekommen? Gib den Code ein.</p>
     <div class="row"><input id="tt-code" maxlength="6" placeholder="Code, z. B. K7M2QD" autocapitalize="characters" style="text-transform:uppercase"><button class="b p" data-act="go">Öffnen</button></div></div>
@@ -651,9 +677,10 @@ async function act(e) {
   const a = t.dataset.act, st = S.store, code = S.code;
   try {
     if (a === "signin") { await st.signIn(); location.reload(); return; }
-    else if (a === "signout") { await st.signOut(); localStorage.removeItem("l26-tipp-code"); location.reload(); return; }
+    else if (a === "signout") { await st.signOut(); localStorage.removeItem("l26-tipp-code"); location.href = location.pathname; return; }
     else if (a === "view") { S.view = t.dataset.v; render(); }
     else if (a === "filter") { S.filter = t.dataset.f; render(); }
+    else if (a === "open") { await openGroup(t.dataset.c); }
     else if (a === "go") { const c = $("#tt-code").value.trim().toUpperCase(); if (c) await openGroup(c); }
     else if (a === "create") {
       const name = $("#tt-gname").value.trim() || "Tipprunde", my = $("#tt-myname").value.trim();
@@ -764,10 +791,10 @@ async function act(e) {
       S.mine = {}; S.bonus = null; S.bonusAll = null; S.ovTips = {}; S.openTips = {};
       toast("Tipprunde zurückgesetzt: alle Tipps und Ergebnisse gelöscht.");
     }
-    else if (a === "switch") { localStorage.removeItem("l26-tipp-code"); location.href = location.pathname; return; }
+    else if (a === "switch") { localStorage.removeItem("l26-tipp-code"); location.href = location.pathname + "?start"; return; }
     else if (a === "leave") {
       if (!confirmInline(t, "Wirklich verlassen?")) return;
-      await st.removePlayer(code, st.uid); localStorage.removeItem("l26-tipp-code"); location.href = location.pathname; return;
+      await st.removePlayer(code, st.uid); await st.forgetGroup?.(code); localStorage.removeItem("l26-tipp-code"); location.href = location.pathname + "?start"; return;
     }
     else if (a === "admintip") {
       const u = $("#tt-at-u").value, mid = $("#tt-at-m").value, m = S.matches.find((x) => x.id === mid);
@@ -843,7 +870,12 @@ async function restartMatch(id) {
 }
 
 async function change(e) {
-  const t = e.target; if (!t.dataset.f || !t.dataset.m) return;
+  const t = e.target;
+  if (t.dataset.chg === "switchto") {
+    if (t.value === "__new") { localStorage.removeItem("l26-tipp-code"); location.href = location.pathname + "?start"; return; }
+    if (t.value) { S.view = "tipp"; await openGroup(t.value); }
+    return;
+  } if (!t.dataset.f || !t.dataset.m) return;
   const f = t.dataset.f, v = f === "start" ? fromLocalInput(t.value) : num(t.value);
   try { await S.store.updateMatches(S.code, { [t.dataset.m]: { [f]: v } }); }
   catch (err) { toast("Speichern fehlgeschlagen: " + err.message); }
