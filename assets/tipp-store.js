@@ -31,6 +31,37 @@ async function fireStore(cfg) {
   };
   const fromGroup = (x) => (x ? { ...x, bonusLock: ms(x.bonusLock) } : null);
 
+  // Sparsam lesen: Partien, Mitspieler und eingefrorene Tipps werden im Browser
+  // zwischengespeichert. Danach lädt die Seite nur noch, was sich geändert hat.
+  // mv (in der Tipprunde) wird beim Löschen/Zurücksetzen erhöht und macht den Speicher ungültig.
+  const ver = {};
+  const lsGet = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
+  const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* voll: egal */ } };
+  const fromMatchC = (snap) => { const x = snap.data(); return { ...x, id: snap.id, start: ms(x.start), u: ms(x.u) }; };
+  function cachedWatch(key, code, coll, field, conv, cb, maxAge) {
+    const K = `l26-c:${key}:${code}`;
+    let cache = lsGet(K);
+    const v = ver[code] || 0;
+    if (!cache || cache.v !== v || (maxAge && Date.now() - cache.saved > maxAge)) cache = null;
+    const items = cache ? cache.items : {};
+    let at = cache ? cache.at : 0, first = true;
+    const save = () => lsSet(K, { v, at, saved: cache ? cache.saved : Date.now(), items });
+    // Mit Speicher: nur Dokumente, deren Änderungszeit neuer ist (auch ab 0 – alte Dokumente ohne Zeit kommen dann nicht nochmal).
+    const q = cache ? fs.query(c("tg", code, coll), fs.where(field, ">", fs.Timestamp.fromMillis(at))) : c("tg", code, coll);
+    if (cache) cb(Object.values(items));
+    return fs.onSnapshot(q, (snap) => {
+      for (const ch of snap.docChanges()) {
+        if (ch.type === "removed") { delete items[ch.doc.id]; continue; }
+        const x = conv(ch.doc); items[ch.doc.id] = x;
+        if (!ch.doc.metadata.hasPendingWrites && x[field] && x[field] > at) at = x[field];
+      }
+      if (!cache && first) cache = { saved: Date.now() };
+      first = false;
+      save(); cb(Object.values(items));
+    });
+  }
+  const bump = (code) => fs.updateDoc(d("tg", code), { mv: fs.increment(1) });
+
   return {
     kind: "firestore",
     uid,
@@ -48,6 +79,7 @@ async function fireStore(cfg) {
     now: () => Date.now(),
     async getGroup(code) {
       const s = await fs.getDoc(d("tg", code));
+      if (s.exists()) ver[code] = s.data().mv || 0;
       return s.exists() ? fromGroup(s.data()) : null;
     },
     watchGroup(code, cb) {
@@ -61,15 +93,13 @@ async function fireStore(cfg) {
       if ("bonusLock" in p) p.bonusLock = ts(p.bonusLock);
       await fs.updateDoc(d("tg", code), p);
     },
-    watchMatches(code, cb) {
-      return fs.onSnapshot(c("tg", code, "m"), (q) => cb(q.docs.map(fromMatch)));
-    },
+    watchMatches(code, cb) { return cachedWatch("m", code, "m", "u", fromMatchC, cb); },
     async putMatches(code, list) {
       for (let i = 0; i < list.length; i += 400) {
         const b = fs.writeBatch(db);
         for (const m of list.slice(i, i + 400)) {
           const { id, ...rest } = m;
-          b.set(d("tg", code, "m", id), { ...rest, start: ts(rest.start ?? null) });
+          b.set(d("tg", code, "m", id), { ...rest, start: ts(rest.start ?? null), u: fs.serverTimestamp() });
         }
         await b.commit();
       }
@@ -79,10 +109,12 @@ async function fireStore(cfg) {
       for (const [id, patch] of Object.entries(patches)) {
         const p = { ...patch };
         if ("start" in p) p.start = ts(p.start);
+        p.u = fs.serverTimestamp();
         b.update(d("tg", code, "m", id), p);
       }
       await b.commit();
     },
+    async bumpVersion(code) { await bump(code); },
     async resetTips(code, mids, uids) {
       const refs = [];
       for (const u of uids) { refs.push(d("tg", code, "my", u), d("tg", code, "b", u)); for (const m of mids) refs.push(d("tg", code, "m", m, "t", u)); }
@@ -93,13 +125,17 @@ async function fireStore(cfg) {
       for (const id of ids) b.delete(d("tg", code, "m", id));
       await b.commit();
     },
+    // Mitspieler: nur Neue/Umbenannte nachladen; alle 6 Stunden komplett (für Entfernte).
     watchPlayers(code, cb) {
-      return fs.onSnapshot(c("tg", code, "p"), (q) => cb(q.docs.map((s) => ({ uid: s.id, ...s.data() }))));
+      return cachedWatch("p", code, "p", "t", (s) => { const x = s.data(); return { uid: s.id, name: x.name, t: ms(x.t) }; }, cb, 6 * 3600e3);
     },
     async join(code, name) {
       await fs.setDoc(d("tg", code, "p", uid), { name, t: fs.serverTimestamp() });
     },
-    async removePlayer(code, u) { await fs.deleteDoc(d("tg", code, "p", u)); },
+    async removePlayer(code, u) {
+      await fs.deleteDoc(d("tg", code, "p", u));
+      const K = `l26-c:p:${code}`, x = lsGet(K); if (x && x.items) { delete x.items[u]; lsSet(K, x); }
+    },
     async getMine(code) {
       const s = await fs.getDoc(d("tg", code, "my", uid));
       return s.exists() ? s.data().tips || {} : {};
@@ -111,10 +147,14 @@ async function fireStore(cfg) {
     async setTipFor(code, mid, u, s1, s2) {
       await fs.setDoc(d("tg", code, "m", mid, "t", u), { uid: u, s1, s2, by: "admin", t: fs.serverTimestamp() });
     },
-    async listTips(code, mid) {
+    // sig != null: Partie hat begonnen, Tipps ändern sich nur noch durch Nachträge des Spielleiters (in sig).
+    async listTips(code, mid, sig = null) {
+      const K = `l26-c:t:${code}:${mid}`;
+      if (sig != null) { const x = lsGet(K); if (x && x.sig === sig && x.v === (ver[code] || 0)) return x.tips; }
       const q = await fs.getDocs(c("tg", code, "m", mid, "t"));
       const out = {};
       q.forEach((s) => { const x = s.data(); out[s.id] = [x.s1, x.s2]; });
+      if (sig != null) lsSet(K, { sig, v: ver[code] || 0, tips: out });
       return out;
     },
     async getBonus(code) {
@@ -124,9 +164,18 @@ async function fireStore(cfg) {
     async setBonus(code, data) {
       await fs.setDoc(d("tg", code, "b", uid), { ...data, uid, t: fs.serverTimestamp() });
     },
-    async listBonus(code) {
+    // Nach Tippschluss ändern sich die Antworten nicht mehr: einmal laden, dann aus dem Speicher.
+    async listBonus(code, lock = null) {
+      const K = `l26-c:b:${code}`, x = lsGet(K);
+      if (x && x.v === (ver[code] || 0) && x.lock === lock) return x.list;
       const q = await fs.getDocs(c("tg", code, "b"));
-      return q.docs.map((s) => s.data());
+      const list = q.docs.map((s) => { const y = s.data(); return { uid: y.uid, champ: y.champ, sf: y.sf, nine: y.nine }; });
+      lsSet(K, { v: ver[code] || 0, lock, list });
+      return list;
+    },
+    async deleteTip(code, mid) {
+      await fs.deleteDoc(d("tg", code, "m", mid, "t", uid));
+      await fs.setDoc(d("tg", code, "my", uid), { tips: { [mid]: fs.deleteField() } }, { merge: true });
     },
   };
 }
@@ -182,6 +231,7 @@ function localStore(o = {}) {
       upd(code, (x) => Object.entries(patches).forEach(([id, p]) => Object.assign(x.m[id], p)));
     },
     async deleteMatches(code, ids) { upd(code, (x) => ids.forEach((id) => delete x.m[id])); },
+    async bumpVersion() {},
     async resetTips(code, mids, uids) { upd(code, (x) => { x.t = {}; x.b = {}; }); },
     watchPlayers(code, cb) {
       return watch(() => { const x = g(code); cb(x ? Object.entries(x.p).map(([u, v]) => ({ uid: u, ...v })) : []); });
@@ -199,6 +249,11 @@ function localStore(o = {}) {
       upd(code, (y) => { (y.t[mid] = y.t[mid] || {})[uid] = [s1, s2]; });
     },
     async listTips(code, mid) { const x = g(code); return { ...(x.t[mid] || {}) }; },
+    async deleteTip(code, mid) {
+      const x = g(code);
+      if (started(x.m[mid])) throw new Error("Tippschluss");
+      upd(code, (y) => { if (y.t[mid]) delete y.t[mid][uid]; });
+    },
     async setTipFor(code, mid, u, s1, s2) { upd(code, (y) => { (y.t[mid] = y.t[mid] || {})[u] = [s1, s2]; }); },
     async getBonus(code) { const x = g(code); return x.b[uid] || null; },
     async setBonus(code, data) { upd(code, (x) => { x.b[uid] = { ...data, uid }; }); },

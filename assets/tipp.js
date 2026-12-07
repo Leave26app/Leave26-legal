@@ -1,5 +1,5 @@
 // Leave26 Tippspiel – Tipprunde mit Quoten für Darts-Turniere (WM).
-import { openStore } from "./tipp-store.js?v=20261207-1700";
+import { openStore } from "./tipp-store.js?v=20261207-1730";
 
 /* ------------------------------------------------------------------ */
 /* Turnierformat                                                       */
@@ -14,7 +14,7 @@ const WM = [
   { r: 6, name: "Halbfinale", first: 6 },
   { r: 7, name: "Finale", first: 7 },
 ];
-const PAGE_VERSION = "07.12. 17:00";
+const PAGE_VERSION = "07.12. 17:30";
 const DEFAULT_RULES = { exact: 1, exactCap: null, fallback: 1.5, champ: 10, sf: 3, nine: 3 };
 const NINE = [["0", "Keiner"], ["1", "Genau einer"], ["2+", "Zwei oder mehr"]];
 
@@ -190,6 +190,8 @@ const me = () => S.players.find((p) => p.uid === S.store.uid);
 const rules = () => ({ ...DEFAULT_RULES, ...(S.group?.rules || {}) });
 const started = (m) => m.locked || (m.start != null && m.start <= S.store.now());
 const ready = (m) => m.p1 && m.p2;
+// Nach Spielbeginn ändern sich Tipps nur noch durch Nachträge des Spielleiters.
+const tipSig = (m) => (started(m) ? JSON.stringify(Object.keys(m.byAdmin || {}).sort()) : null);
 const nameOf = (uid) => (S.players.find((p) => p.uid === uid) || {}).name || "?";
 const bonusLocked = () => S.group?.bonusLock != null && S.group.bonusLock <= S.store.now();
 
@@ -229,7 +231,11 @@ async function openGroup(code, push = true) {
   S.players = []; S.matches = []; S.bonusAll = null; S.ovTips = {}; S.openTips = {}; S.preview = null; S.oddsPreview = null;
   if (S.store.kind !== "demo") localStorage.setItem("l26-tipp-code", code);
   if (push) { const u = new URL(location.href); u.searchParams.set("g", code); history.replaceState(null, "", u); }
-  S.subs.push(S.store.watchGroup(code, (x) => { S.group = x; loadBonusAll(); render(); }));
+  S.subs.push(S.store.watchGroup(code, (x) => {
+    // Spielleiter hat zurückgesetzt oder Partien gelöscht: alles frisch laden.
+    if (x && (x.mv || 0) !== (S.group?.mv || 0)) { S.group = x; openGroup(code, false); return; }
+    S.group = x; loadBonusAll(); render();
+  }));
   S.subs.push(S.store.watchMatches(code, (l) => { S.matches = l.sort((a, b) => a.round - b.round || a.no - b.no); render(); }));
   S.playersLoaded = false;
   S.subs.push(S.store.watchPlayers(code, (l) => { S.players = l; S.playersLoaded = true; remember(); render(); }));
@@ -240,7 +246,7 @@ async function openGroup(code, push = true) {
 
 async function loadBonusAll() {
   if (!S.code || !bonusLocked() || S.bonusAll) return;
-  S.bonusAll = await S.store.listBonus(S.code).catch(() => null);
+  S.bonusAll = await S.store.listBonus(S.code, S.group.bonusLock ?? null).catch(() => null);
   render();
 }
 
@@ -413,7 +419,7 @@ function viewOverview() {
   const d = days.includes(S.ovDay) ? S.ovDay : days[days.length - 1];
   const ms = begun.filter((m) => dayKey(m.start) === d).sort((a, b) => a.start - b.start || a.round - b.round || a.no - b.no);
   const need = ms.filter((m) => !m.tips && !S.ovTips[m.id]);
-  if (need.length && !S.ovLoading) { S.ovLoading = true; Promise.all(need.map((m) => S.store.listTips(S.code, m.id).then((t) => (S.ovTips[m.id] = t)).catch(() => (S.ovTips[m.id] = {})))).then(() => { S.ovLoading = false; render(); }); }
+  if (need.length && !S.ovLoading) { S.ovLoading = true; Promise.all(need.map((m) => S.store.listTips(S.code, m.id, tipSig(m)).then((t) => (S.ovTips[m.id] = t)).catch(() => (S.ovTips[m.id] = {})))).then(() => { S.ovLoading = false; render(); }); }
   const R = rules(), short = (n) => (n || "").split(" ").pop().slice(0, 10);
   const total = Object.fromEntries(standings(0).map((x) => [x.uid, x.pts]));
   const cell = (m, p) => {
@@ -703,7 +709,14 @@ async function act(e) {
     else if (a === "tip") {
       const m = S.matches.find((x) => x.id === t.dataset.m);
       if (started(m)) return toast("Diese Partie hat schon begonnen.");
-      const [s1, s2] = t.dataset.s.split(":").map(Number);
+      const [s1, s2] = t.dataset.s.split(":").map(Number), old = S.mine[m.id];
+      if (old && old[0] === s1 && old[1] === s2) {
+        // Nochmal auf denselben Tipp: Tipp zurücknehmen.
+        delete S.mine[m.id]; render();
+        try { await st.deleteTip(code, m.id); toast("Tipp entfernt."); }
+        catch (err) { S.mine[m.id] = old; render(); throw err; }
+        return;
+      }
       S.mine[m.id] = [s1, s2]; render();
       await st.setTip(code, m.id, s1, s2);
     }
@@ -713,7 +726,7 @@ async function act(e) {
       const m = S.matches.find((x) => x.id === id);
       if (m.tips) { S.openTips[id] = m.tips; render(); return; }
       S.openTips[id] = true; render();
-      S.openTips[id] = await st.listTips(code, id); render();
+      S.openTips[id] = await st.listTips(code, id, tipSig(m)); render();
     }
     else if (a === "savebonus") {
       const sf = [0, 1, 2, 3].map((i) => $("#tt-sf" + i).value).filter(Boolean);
@@ -749,8 +762,10 @@ async function act(e) {
     else if (a === "import") {
       if (t.dataset.mode === "bracket") {
         if (S.matches.length && !confirmInline(t, "Wirklich ersetzen?")) return;
-        if (S.matches.length) await st.deleteMatches(code, S.matches.map((m) => m.id));
-        await st.putMatches(code, buildBracket(S.preview));
+        const fresh = buildBracket(S.preview), old = S.matches.map((m) => m.id);
+        if (old.length) await st.deleteMatches(code, old);
+        await st.putMatches(code, fresh);
+        if (old.length) await st.bumpVersion(code);
       } else {
         const r = +$("#tt-round").value, first = roundOf(r).first;
         const used = S.matches.filter((m) => m.round === r).map((m) => m.no);
@@ -788,6 +803,7 @@ async function act(e) {
       const p = {}; for (const m of S.matches) { p[m.id] = { r1: null, r2: null, tips: null, byAdmin: null, locked: false }; if (m.round > 1) { p[m.id].p1 = ""; p[m.id].p2 = ""; } }
       const ids = Object.keys(p); for (let i = 0; i < ids.length; i += 400) await st.updateMatches(code, Object.fromEntries(ids.slice(i, i + 400).map((k) => [k, p[k]])));
       await st.updateGroup(code, { bonusResult: null });
+      await st.bumpVersion(code);
       S.mine = {}; S.bonus = null; S.bonusAll = null; S.ovTips = {}; S.openTips = {};
       toast("Tipprunde zurückgesetzt: alle Tipps und Ergebnisse gelöscht.");
     }
