@@ -1,5 +1,5 @@
 // Leave26 Tippspiel – Tipprunde mit Quoten für Darts-Turniere (WM).
-import { openStore } from "./tipp-store.js?v=20261207-1600";
+import { openStore } from "./tipp-store.js?v=20261207-1650";
 
 /* ------------------------------------------------------------------ */
 /* Turnierformat                                                       */
@@ -14,7 +14,7 @@ const WM = [
   { r: 6, name: "Halbfinale", first: 6 },
   { r: 7, name: "Finale", first: 7 },
 ];
-const PAGE_VERSION = "07.12. 16:00";
+const PAGE_VERSION = "07.12. 16:50";
 const DEFAULT_RULES = { exact: 1, exactCap: null, fallback: 1.5, champ: 10, sf: 3, nine: 3 };
 const NINE = [["0", "Keiner"], ["1", "Genau einer"], ["2+", "Zwei oder mehr"]];
 
@@ -639,7 +639,9 @@ function adminRow(m) {
       <label>Beginn <input type="datetime-local" data-f="start" data-m="${m.id}" value="${toLocalInput(m.start)}" ${done ? "disabled" : ""}></label>
       ${!started(m) && ready(m) ? `<button class="b sm" data-act="lock" data-m="${m.id}">Jetzt sperren</button>` : ""}
       ${done ? `<button class="b sm warn" data-act="undo" data-m="${m.id}">Ergebnis löschen</button>` : ""}
+      ${started(m) ? `<button class="b sm" data-act="restart" data-m="${m.id}">Auf Start zurücksetzen</button>` : ""}
     </div>
+    ${started(m) && !m.locked && m.start != null && m.start <= S.store.now() ? `<p class="mu">Der Beginn liegt in der Vergangenheit, deshalb ist die Partie gesperrt. Verschieb den Beginn, um die Tipps wieder zu öffnen.</p>` : ""}
     <div class="sbs res">${res}</div></div>`;
 }
 
@@ -791,6 +793,10 @@ async function act(e) {
     else if (a === "lock") { await st.updateMatches(code, { [t.dataset.m]: { locked: true } }); }
     else if (a === "result") { await setResult(t.dataset.m, t.dataset.s.split(":").map(Number)); }
     else if (a === "undo") { await undoResult(t.dataset.m); }
+    else if (a === "restart") {
+      if (!confirmInline(t, "Ergebnis und Sperre löschen? Nochmal klicken")) return;
+      await restartMatch(t.dataset.m);
+    }
   } catch (err) { console.error(err); toast("Das hat nicht geklappt: " + (err.message || err)); }
 }
 
@@ -821,6 +827,19 @@ async function undoResult(id) {
     if (n && n.r1 == null && !started(n)) patch[n.id] = { ["p" + m.slot]: "" };
   }
   await S.store.updateMatches(S.code, patch);
+}
+
+async function restartMatch(id) {
+  const m = S.matches.find((x) => x.id === id);
+  const patch = { [id]: { r1: null, r2: null, locked: false, tips: null } };
+  if (m.next && m.r1 != null) {
+    const n = S.matches.find((x) => x.id === m.next);
+    if (n && n.r1 == null && !started(n)) patch[n.id] = { ["p" + m.slot]: "" };
+  }
+  await S.store.updateMatches(S.code, patch);
+  delete S.ovTips[id];
+  const past = m.start != null && m.start <= S.store.now();
+  toast(past ? "Zurückgesetzt. Der Beginn liegt in der Vergangenheit: verschieb ihn, damit wieder getippt werden kann." : "Partie auf Start zurückgesetzt, Tipps sind wieder offen.");
 }
 
 async function change(e) {
