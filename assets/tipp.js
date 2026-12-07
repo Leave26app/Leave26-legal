@@ -449,7 +449,7 @@ function viewRegeln() {
   <div class="row"><input readonly id="tt-link" value="${esc(inviteLink())}" style="flex:1"><button class="b" data-act="copy">Kopieren</button></div>
   <p class="mu">Code: <b class="tn">${esc(S.code)}</b></p></div>
   <p class="mu ctr">Angemeldet als ${esc(S.store.email || S.store.userName || "?")} · Spielname ${esc(me()?.name || "–")}</p>
-  <p class="mu ctr">${isAdmin() ? "" : `<button class="b sm warn" data-act="leave">Tipprunde verlassen</button> `}<button class="b sm" data-act="signout">Abmelden</button></p>`;
+  <p class="mu ctr">${isAdmin() ? "" : `<button class="b sm warn" data-act="leave">Tipprunde verlassen</button> `}<button class="b sm" data-act="switch">Andere Tipprunde / neue erstellen</button> <button class="b sm" data-act="signout">Abmelden</button></p>`;
 }
 
 function inviteLink() { const u = new URL(location.href); u.search = "?g=" + S.code; u.hash = ""; return u.toString(); }
@@ -702,6 +702,7 @@ async function act(e) {
     }
     else if (a === "rround") { S.rangRound = +t.dataset.r; render(); }
     else if (a === "ovround") { S.ovRound = +t.dataset.r; render(); }
+    else if (a === "switch") { localStorage.removeItem("l26-tipp-code"); location.href = location.pathname; return; }
     else if (a === "leave") {
       if (!confirmInline(t, "Wirklich verlassen?")) return;
       await st.removePlayer(code, st.uid); localStorage.removeItem("l26-tipp-code"); location.href = location.pathname; return;
