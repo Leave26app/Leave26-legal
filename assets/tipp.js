@@ -1,5 +1,5 @@
 // Leave26 Tippspiel – Tipprunde mit Quoten für Darts-Turniere (WM).
-import { openStore } from "./tipp-store.js?v=20261207-1510";
+import { openStore } from "./tipp-store.js?v=20261207-1530";
 
 /* ------------------------------------------------------------------ */
 /* Turnierformat                                                       */
@@ -14,7 +14,7 @@ const WM = [
   { r: 6, name: "Halbfinale", first: 6 },
   { r: 7, name: "Finale", first: 7 },
 ];
-const PAGE_VERSION = "07.12. 15:10";
+const PAGE_VERSION = "07.12. 15:30";
 const DEFAULT_RULES = { exact: 1, exactCap: null, fallback: 1.5, champ: 10, sf: 3, nine: 3 };
 const NINE = [["0", "Keiner"], ["1", "Genau einer"], ["2+", "Zwei oder mehr"]];
 
@@ -315,6 +315,7 @@ function matchCard(m) {
     if (p) h += `<span class="pts ${p.pts > 0 ? "plus" : ""}">${p.pts > 0 ? "+" + fmtPts(p.pts) : "0"} Pkt${p.exact ? " · exakt" : ""}</span>`;
     h += `<button class="b sm" data-act="others" data-m="${m.id}">${S.openTips[m.id] ? "Tipps ausblenden" : "Tipps der anderen"}</button></div>`;
     const ot = S.openTips[m.id];
+    if (m.tips || (ot && ot !== true)) h += tipDist(m, m.tips || ot);
     if (ot) {
       const rows = Object.entries(ot === true ? {} : ot).sort((x, y) => nameOf(x[0]).localeCompare(nameOf(y[0])));
       h += `<div class="ot">${ot === true ? `<span class="mu">Lädt …</span>` : rows.length ? rows.map(([u, t]) => {
@@ -341,19 +342,24 @@ function viewTipp() {
   return h;
 }
 
-function standings(round = 0) {
+const dayKey = (ms) => { const d = new Date(ms); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+const dayLabel = (k) => { const [y, mo, d] = k.split("-").map(Number); const dt = new Date(y, mo - 1, d); return `${DAYS[dt.getDay()]} ${d}.${mo}.`; };
+/* Letzter Tag mit Ergebnissen (für Platz-Pfeile) */
+function lastResultDay() { const ks = S.matches.filter((m) => m.r1 != null && m.start != null).map((m) => dayKey(m.start)).sort(); return ks.length ? ks[ks.length - 1] : null; }
+function standings(round = 0, beforeDay = null) {
   const R = rules();
   const tab = S.players.map((p) => ({ uid: p.uid, name: p.name, pts: 0, win: 0, exact: 0, tips: 0, bonus: 0 }));
   const by = Object.fromEntries(tab.map((x) => [x.uid, x]));
   for (const m of S.matches) {
     if (m.r1 == null || !m.tips || (round && m.round !== round)) continue;
+    if (beforeDay && (m.start == null || dayKey(m.start) >= beforeDay)) continue;
     for (const [u, t] of Object.entries(m.tips)) {
       const x = by[u]; if (!x) continue;
       const p = points(m, t, R); x.tips++;
       if (p && p.win) { x.pts += p.pts; x.win++; if (p.exact) x.exact++; }
     }
   }
-  if (!round && S.group?.bonusResult && S.bonusAll) for (const b of S.bonusAll) { const x = by[b.uid]; if (x) x.bonus += bonusScore(b); }
+  if (!round && !beforeDay && S.group?.bonusResult && S.bonusAll) for (const b of S.bonusAll) { const x = by[b.uid]; if (x) x.bonus += bonusScore(b); }
   tab.forEach((x) => (x.pts += x.bonus));
   return tab.sort((a, b) => b.pts - a.pts || b.exact - a.exact || a.name.localeCompare(b.name));
 }
@@ -361,25 +367,28 @@ function viewRang() {
   const rounds = [...new Set(S.matches.filter((m) => m.r1 != null).map((m) => m.round))].sort((a, b) => a - b);
   const r = rounds.includes(S.rangRound) ? S.rangRound : 0;
   const t = standings(r);
-  let rank = 0, prev = null;
-  const rows = t.map((x, i) => { if (x.pts !== prev) { rank = i + 1; prev = x.pts; } return `<tr class="${x.uid === S.store.uid ? "q" : ""}"><td>${rank}.</td><td class="l">${esc(x.name)}</td><td><b>${fmtPts(x.pts)}</b></td><td>${x.win}</td><td>${x.exact}</td>${r ? "" : `<td>${x.bonus ? fmtPts(x.bonus) : "–"}</td>`}</tr>`; }).join("");
+  const ranks = (list) => { const o = {}; let rk = 0, pv = null; list.forEach((x, i) => { if (x.pts !== pv) { rk = i + 1; pv = x.pts; } o[x.uid] = rk; }); return o; };
+  const ld = r ? null : lastResultDay(), prevR = ld ? ranks(standings(0, ld)) : null, hasPrev = prevR && S.matches.some((m) => m.r1 != null && m.start != null && dayKey(m.start) < ld);
+  const nowR = ranks(t);
+  const arrow = (u) => { if (!hasPrev) return ""; const d = prevR[u] - nowR[u]; return d > 0 ? `<span class="up">▲${d}</span>` : d < 0 ? `<span class="dn">▼${-d}</span>` : `<span class="mu">–</span>`; };
+  const rows = t.map((x) => `<tr class="${x.uid === S.store.uid ? "q" : ""}"><td>${nowR[x.uid]}.</td><td class="l">${esc(x.name)} ${arrow(x.uid)}</td><td><b>${fmtPts(x.pts)}</b></td><td>${x.win}</td><td>${x.exact}</td>${r ? "" : `<td>${x.bonus ? fmtPts(x.bonus) : "–"}</td>`}</tr>`).join("");
   return `<div class="card"><h2>Rangliste</h2>
   <div class="seg"><button class="b sm ${r ? "" : "p"}" data-act="rround" data-r="0">Gesamt</button>${rounds.map((x) => `<button class="b sm ${r === x ? "p" : ""}" data-act="rround" data-r="${x}">${esc(roundOf(x).name)}</button>`).join("")}</div>
   <div class="sc"><table><thead><tr><th>#</th><th class="l">Name</th><th>Punkte</th><th>Sieger richtig</th><th>Exakt</th>${r ? "" : "<th>Zusatz</th>"}</tr></thead><tbody>${rows}</tbody></table></div>
-  <p class="mu">${r ? `Nur Partien der ${esc(roundOf(r).name)}, ohne Zusatzfragen.` : "Gleichstand: mehr exakte Ergebnisse liegt vorne."}</p></div>`;
+  <p class="mu">${r ? `Nur Partien der ${esc(roundOf(r).name)}, ohne Zusatzfragen.` : `Gleichstand: mehr exakte Ergebnisse liegt vorne.${hasPrev ? ` Pfeile: Veränderung durch die Partien vom ${dayLabel(ld)}` : ""}`}</p></div>`;
 }
 
-/* Tippübersicht: alle Mitspieler × begonnene Partien einer Runde */
+/* Tippübersicht pro Spieltag: Mitspieler × begonnene Partien eines Tages */
 function viewOverview() {
-  const rounds = [...new Set(S.matches.filter((m) => ready(m) && started(m)).map((m) => m.round))].sort((a, b) => a - b);
-  if (!rounds.length) return `<div class="card"><h2>Tippübersicht</h2><p class="mu">Sobald die erste Partie begonnen hat, siehst du hier alle Tipps.</p></div>`;
-  const r = rounds.includes(S.ovRound) ? S.ovRound : rounds[rounds.length - 1];
-  const ms = S.matches.filter((m) => m.round === r && ready(m) && started(m))
-    .sort((a, b) => (b.start ?? 0) - (a.start ?? 0) || b.no - a.no);
+  const begun = S.matches.filter((m) => ready(m) && started(m) && m.start != null);
+  const days = [...new Set(begun.map((m) => dayKey(m.start)))].sort();
+  if (!days.length) return `<div class="card"><h2>Tippübersicht</h2><p class="mu">Sobald die erste Partie begonnen hat, siehst du hier alle Tipps.</p></div>`;
+  const d = days.includes(S.ovDay) ? S.ovDay : days[days.length - 1];
+  const ms = begun.filter((m) => dayKey(m.start) === d).sort((a, b) => a.start - b.start || a.round - b.round || a.no - b.no);
   const need = ms.filter((m) => !m.tips && !S.ovTips[m.id]);
   if (need.length && !S.ovLoading) { S.ovLoading = true; Promise.all(need.map((m) => S.store.listTips(S.code, m.id).then((t) => (S.ovTips[m.id] = t)).catch(() => (S.ovTips[m.id] = {})))).then(() => { S.ovLoading = false; render(); }); }
-  const R = rules(), short = (n) => (n || "").split(" ").pop().slice(0, 9);
-  const head = ms.map((m) => `<th title="${esc(m.p1)} – ${esc(m.p2)}">${esc(short(m.p1))}<br>${esc(short(m.p2))}<br><span class="tn">${m.r1 != null ? `${m.r1}:${m.r2}` : "läuft"}</span></th>`).join("");
+  const R = rules(), short = (n) => (n || "").split(" ").pop().slice(0, 10);
+  const total = Object.fromEntries(standings(0).map((x) => [x.uid, x.pts]));
   const cell = (m, p) => {
     const tips = m.tips || S.ovTips[m.id] || {}, t = tips[p.uid];
     if (!t) return { h: `<td class="mu">–</td>`, pts: 0 };
@@ -388,15 +397,28 @@ function viewOverview() {
     const adm = m.byAdmin && m.byAdmin[p.uid] ? "*" : "";
     return { h: `<td class="ov ${cls}"><b class="tn">${t.join(":")}${adm}</b>${pp && pp.pts ? `<br><small>+${fmtPts(Math.round(pp.pts * 10) / 10)}</small>` : ""}</td>`, pts: pp ? pp.pts : 0 };
   };
-  const data = S.players.map((p) => { const cs = ms.map((m) => cell(m, p)); return { p, cs, tot: cs.reduce((a, c) => a + c.pts, 0) }; }).sort((a, b) => b.tot - a.tot || a.p.name.localeCompare(b.p.name));
-  const rows = data.map(({ p, cs, tot }) => `<tr class="${p.uid === S.store.uid ? "q" : ""}"><td class="l nm">${esc(p.name)}</td><td class="pk"><b>${fmtPts(Math.round(tot * 10) / 10)}</b></td>${cs.map((c) => c.h).join("")}</tr>`).join("");
+  const data = S.players.map((p) => { const cs = ms.map((m) => cell(m, p)); return { p, cs, day: cs.reduce((a, c) => a + c.pts, 0) }; })
+    .sort((a, b) => b.day - a.day || (total[b.p.uid] || 0) - (total[a.p.uid] || 0) || a.p.name.localeCompare(b.p.name));
+  const dayDone = ms.every((m) => m.r1 != null), best = Math.max(0, ...data.map((x) => x.day));
+  const head = ms.map((m) => `<th title="${esc(m.p1)} – ${esc(m.p2)}">${esc(short(m.p1))}<br>${esc(short(m.p2))}<br><span class="tn">${m.r1 != null ? `${m.r1}:${m.r2}` : "läuft"}</span></th>`).join("");
+  const rows = data.map(({ p, cs, day }) => `<tr class="${p.uid === S.store.uid ? "q" : ""}"><td class="l nm">${esc(p.name)}${dayDone && best > 0 && day === best ? " 🏆" : ""}</td><td class="pk"><b>${fmtPts(Math.round(day * 10) / 10)}</b></td><td class="pk2">${fmtPts(Math.round((total[p.uid] || 0) * 10) / 10)}</td>${cs.map((c) => c.h).join("")}</tr>`).join("");
   return `<div class="card"><h2>Tippübersicht</h2>
-  <div class="seg">${rounds.map((x) => `<button class="b sm ${r === x ? "p" : ""}" data-act="ovround" data-r="${x}">${esc(roundOf(x).name)}</button>`).join("")}</div>
-  <div class="sc"><table class="ovt"><thead><tr><th class="l nm">Name</th><th class="pk">Pkt</th>${head}</tr></thead><tbody>${rows}</tbody></table></div>
-  <p class="mu"><span class="lg ex">exakt</span> <span class="lg ok">Sieger richtig</span> <span class="lg no">falsch</span> · * = vom Spielleiter nachgetragen. Neueste Partien links. Tipps erscheinen erst ab Spielbeginn.</p></div>`;
+  <div class="seg">${days.map((x) => `<button class="b sm ${d === x ? "p" : ""}" data-act="ovday" data-d="${x}">${dayLabel(x)}</button>`).join("")}</div>
+  <div class="sc"><table class="ovt"><thead><tr><th class="l nm">Name</th><th class="pk">Tag</th><th class="pk2">Gesamt</th>${head}</tr></thead><tbody>${rows}</tbody></table></div>
+  <p class="mu"><span class="lg ex">exakt</span> <span class="lg ok">Sieger richtig</span> <span class="lg no">falsch</span> · 🏆 Tagessieger · * vom Spielleiter nachgetragen. Tipps erscheinen erst ab Spielbeginn.</p></div>`;
 }
 
-/* Punkte für Weltmeister / meiste 180er: Quote, gedeckelt; ohne Quote fester Wert */
+/* Tipp-Verteilung einer Partie (ab Spielbeginn) */
+function tipDist(m, tips) {
+  const list = Object.values(tips || {}); if (!list.length) return "";
+  const a = list.filter((t) => t[0] > t[1]).length, b = list.length - a;
+  const cnt = {}; list.forEach((t) => { const k = t.join(":"); cnt[k] = (cnt[k] || 0) + 1; });
+  const top = Object.entries(cnt).sort((x, y) => y[1] - x[1])[0];
+  const pa = Math.round((a / list.length) * 100), short = (n) => (n || "").split(" ").pop();
+  return `<div class="td"><div class="tdb"><span style="width:${pa}%"></span></div>
+  <div class="tdl"><span>${a} × ${esc(short(m.p1))}</span><span class="mu">häufigster Tipp ${top[0]} (${top[1]}×)</span><span>${b} × ${esc(short(m.p2))}</span></div></div>`;
+}
+
 function bonusOdd(kind, key) { return (S.group?.bonusOdds?.[kind] || {})[key] ?? null; }
 function bonusPts(kind, key) { const o = bonusOdd(kind, key); return o != null ? o : rules()[kind]; }
 function bonusScore(b) {
@@ -695,6 +717,7 @@ async function act(e) {
     }
     else if (a === "rround") { S.rangRound = +t.dataset.r; render(); }
     else if (a === "ovround") { S.ovRound = +t.dataset.r; render(); }
+    else if (a === "ovday") { S.ovDay = t.dataset.d; render(); }
     else if (a === "reset") {
       if (!confirmInline(t, "Wirklich alles löschen? Nochmal klicken")) return;
       t.disabled = true; toast("Wird zurückgesetzt …");

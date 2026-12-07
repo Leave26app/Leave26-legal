@@ -60,5 +60,12 @@
 .tt .lg.ok{background:rgba(74,222,128,.22);color:#bbf7d0;box-shadow:inset 0 0 0 2px rgba(74,222,128,.7)}
 .tt .lg.no{background:rgba(248,113,113,.22);color:#fecaca;box-shadow:inset 0 0 0 2px rgba(248,113,113,.75)}
 .tt .ovt th.nm,.tt .ovt td.nm{position:sticky;left:0;z-index:2;background:#111a33;min-width:70px}
-.tt .ovt th.pk,.tt .ovt td.pk{position:sticky;left:70px;z-index:2;background:#111a33;border-right:2px solid rgba(255,255,255,.12)}
+.tt .ovt th.pk,.tt .ovt td.pk{position:sticky;left:70px;z-index:2;background:#111a33}
+.tt .ovt th.pk2,.tt .ovt td.pk2{color:var(--ink-2,#b9bfd8);border-right:2px solid rgba(255,255,255,.12)}
 .tt .ovt tr.q td.nm,.tt .ovt tr.q td.pk{background:#0f3047}
+.tt .up{color:#4ade80;font-weight:700;font-size:.85em}
+.tt .dn{color:#f87171;font-weight:700;font-size:.85em}
+.tt .td{margin:10px 0 4px}
+.tt .tdb{height:8px;border-radius:4px;background:rgba(0,224,252,.55);overflow:hidden}
+.tt .tdb span{display:block;height:100%;background:#ffc857}
+.tt .tdl{display:flex;justify-content:space-between;gap:8px;font-size:13px;margin-top:4px}
