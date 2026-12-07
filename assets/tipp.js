@@ -1,5 +1,5 @@
 // Leave26 Tippspiel – Tipprunde mit Quoten für Darts-Turniere (WM).
-import { openStore } from "./tipp-store.js?v=20261207-1445";
+import { openStore } from "./tipp-store.js?v=20261207-1450";
 
 /* ------------------------------------------------------------------ */
 /* Turnierformat                                                       */
@@ -14,7 +14,7 @@ const WM = [
   { r: 6, name: "Halbfinale", first: 6 },
   { r: 7, name: "Finale", first: 7 },
 ];
-const PAGE_VERSION = "07.12. 14:45";
+const PAGE_VERSION = "07.12. 14:50";
 const DEFAULT_RULES = { exact: 1, exactCap: null, fallback: 1.5, champ: 10, sf: 3, nine: 3 };
 const NINE = [["0", "Keiner"], ["1", "Genau einer"], ["2+", "Zwei oder mehr"]];
 
@@ -228,7 +228,7 @@ async function loadBonusAll() {
 }
 
 /* ---------------------------- Ansichten --------------------------- */
-const KEEP = ["tt-paste", "tt-odds", "tt-code", "tt-gname", "tt-myname", "tt-allstart"];
+const KEEP = ["tt-paste", "tt-odds", "tt-code", "tt-gname", "tt-mycode", "tt-myname", "tt-allstart"];
 function render() {
   const v = root(); if (!v) return;
   // Nicht neu zeichnen, während jemand tippt – sonst geht die Eingabe verloren.
@@ -271,6 +271,8 @@ function viewStart() {
   <div class="card"><h2>Neue Tipprunde</h2>
     <p class="mu">Du bist Spielleiter: Du trägst Partien, Quoten und Ergebnisse ein.</p>
     <div class="row"><input id="tt-gname" placeholder="Name, z. B. WM-Tippspiel 2027" style="flex:1"></div>
+    <div class="row"><input id="tt-mycode" maxlength="6" placeholder="Eigener Code (optional), z. B. WM2027" autocapitalize="characters" style="flex:1;text-transform:uppercase"></div>
+    <p class="mu">6 Zeichen, nur Buchstaben und Zahlen. Er steht später im Einladungslink. Ohne Eingabe wird ein Code erzeugt.</p>
     <div class="row"><input id="tt-myname" placeholder="Dein Name" maxlength="24" value="${esc((S.store.userName || "").split(" ")[0])}" style="flex:1"><button class="b p" data-act="create">Erstellen</button></div></div>
   </div>`;
 }
@@ -605,7 +607,10 @@ async function act(e) {
     else if (a === "create") {
       const name = $("#tt-gname").value.trim() || "Tipprunde", my = $("#tt-myname").value.trim();
       if (!my) return toast("Gib deinen Namen ein.");
-      const c = newCode();
+      const want = ($("#tt-mycode")?.value || "").trim().toUpperCase();
+      if (want && !/^[A-Z0-9]{6}$/.test(want)) return toast("Der Code braucht genau 6 Zeichen, nur Buchstaben und Zahlen.");
+      if (want && (await st.getGroup(want).catch(() => null))) return toast("Diesen Code gibt es schon. Wähl einen anderen.");
+      const c = want || newCode();
       await st.createGroup(c, { name, rules: DEFAULT_RULES, bonusLock: null });
       await openGroup(c);
       await st.join(c, my.slice(0, 24));
