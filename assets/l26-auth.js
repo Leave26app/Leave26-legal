@@ -5,6 +5,7 @@
 const SDK = "https://www.gstatic.com/firebasejs/10.14.1/";
 const FLAG = "l26-signed";
 let fb = null;
+let FB = null; // fertig geladenes Firebase, damit die Anmeldung direkt im Klick starten kann
 
 export function wasSignedIn() {
   try { return localStorage.getItem(FLAG) === "1"; } catch (e) { return false; }
@@ -29,22 +30,42 @@ export function firebase() {
     await auth.getRedirectResult(a).catch(() => null);
     const user = await new Promise((res) => { const off = auth.onAuthStateChanged(a, (u) => { off(); res(u); }); });
     mark(!!user);
-    return { app, auth, a, fs, db, user };
+    FB = { app, auth, a, fs, db, user };
+    return FB;
   })();
   return fb;
 }
 
 export async function currentUser() { return (await firebase()).user; }
 
-export async function signIn() {
-  const { auth, a } = await firebase();
+// Anmeldung nur per Pop-up. Die Weiterleitung (signInWithRedirect) funktioniert in Safari,
+// Firefox und neuerem Chrome nicht, weil der Browser den Speicher der Firebase-Domain trennt
+// („missing initial state“). Wichtig: Das Pop-up muss direkt im Klick geöffnet werden,
+// sonst blockiert Safari es – deshalb hier kein await vor signInWithPopup.
+export function signIn() {
+  if (!FB) return firebase().then(() => popup());
+  return popup();
+}
+function popup() {
+  const { auth, a } = FB;
   const p = new auth.GoogleAuthProvider();
   p.setCustomParameters({ prompt: "select_account" });
-  try { await auth.signInWithPopup(a, p); mark(true); }
-  catch (e) {
-    if (e.code === "auth/popup-blocked" || e.code === "auth/operation-not-supported-in-this-environment") { mark(true); await auth.signInWithRedirect(a, p); }
-    else throw e;
-  }
+  return auth.signInWithPopup(a, p).then(() => mark(true), (e) => {
+    const err = new Error(e.message); err.code = e.code;
+    if (e.code === "auth/popup-blocked") err.code = "popup-blocked";
+    if (e.code === "auth/popup-closed-by-user" || e.code === "auth/cancelled-popup-request" || e.code === "auth/user-cancelled") err.code = "closed";
+    throw err;
+  });
+}
+
+// Verständliche Meldung für Anmeldefehler (null = nichts anzeigen).
+export function signInError(e) {
+  if (!e) return null;
+  if (e.code === "closed") return null;
+  if (e.code === "popup-blocked") return "Das Anmeldefenster wurde blockiert. Erlaube Pop-ups für diese Seite (Safari: Einstellungen → Safari → Pop-ups blockieren aus) und tippe nochmal auf „Mit Google anmelden“.";
+  if (e.code === "auth/unauthorized-domain") return "Diese Adresse ist für die Anmeldung noch nicht freigegeben.";
+  if (e.code === "auth/network-request-failed") return "Keine Verbindung. Prüf dein Internet und versuch es nochmal.";
+  return "Anmeldung fehlgeschlagen (" + (e.code || e.message) + "). Versuch es nochmal oder öffne die Seite direkt in Safari oder Chrome.";
 }
 
 export async function signOut() {

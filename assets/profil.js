@@ -1,5 +1,5 @@
 // Profilseite: Leave26-Profil aus der App, eigene Tipprunden, Konto.
-import { firebase, wasSignedIn, signIn, signOut, myProfile, myGroups, avatarUrl } from "./l26-auth.js";
+import { firebase, wasSignedIn, signIn, signInError, signOut, myProfile, myGroups, avatarUrl } from "./l26-auth.js";
 
 const el = document.getElementById("pf");
 const base = document.documentElement.dataset.base || "";
@@ -86,9 +86,9 @@ function draw() {
 el.addEventListener("click", async (e) => {
   const b = e.target.closest("[data-act]"); if (!b) return;
   try {
-    if (b.dataset.act === "in") { b.disabled = true; await signIn(); location.reload(); }
+    if (b.dataset.act === "in") { const go = signIn(); b.disabled = true; await go; location.reload(); }
     if (b.dataset.act === "out") { await signOut(); location.reload(); }
-  } catch (err) { b.disabled = false; state = { user: null, err: t("Anmeldung fehlgeschlagen: ", "Sign-in failed: ") + (err.code || err.message) }; draw(); }
+  } catch (err) { b.disabled = false; const m = signInError(err); if (m) { state = { user: null, err: m }; draw(); } }
 });
 document.addEventListener("l26:lang", draw);
 load();

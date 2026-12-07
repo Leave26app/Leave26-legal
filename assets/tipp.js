@@ -1,5 +1,5 @@
 // Leave26 Tippspiel – Tipprunde mit Quoten für Darts-Turniere (WM).
-import { openStore } from "./tipp-store.js?v=20261207-1800";
+import { openStore } from "./tipp-store.js?v=20261207-1830";
 
 /* ------------------------------------------------------------------ */
 /* Turnierformat                                                       */
@@ -14,7 +14,7 @@ const WM = [
   { r: 6, name: "Halbfinale", first: 6 },
   { r: 7, name: "Finale", first: 7 },
 ];
-const PAGE_VERSION = "07.12. 18:00";
+const PAGE_VERSION = "07.12. 18:30";
 const DEFAULT_RULES = { exact: 1, exactCap: null, fallback: 1.5, champ: 10, sf: 3, nine: 3 };
 const NINE = [["0", "Keiner"], ["1", "Genau einer"], ["2+", "Zwei oder mehr"]];
 
@@ -706,7 +706,12 @@ async function act(e) {
   const t = e.target.closest("[data-act]"); if (!t) return;
   const a = t.dataset.act, st = S.store, code = S.code;
   try {
-    if (a === "signin") { await st.signIn(); location.reload(); return; }
+    if (a === "signin") {
+      // Kein await davor: Das Pop-up muss direkt im Klick aufgehen.
+      try { await st.signIn(); location.reload(); }
+      catch (err) { const m = st.signInError ? st.signInError(err) : err.message; if (m) toast(m); }
+      return;
+    }
     else if (a === "signout") { await st.signOut(); localStorage.removeItem("l26-tipp-code"); location.href = location.pathname; return; }
     else if (a === "view") { S.view = t.dataset.v; render(); }
     else if (a === "filter") { S.filter = t.dataset.f; render(); }

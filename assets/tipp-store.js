@@ -69,7 +69,8 @@ async function fireStore(cfg) {
     uid,
     userName: user ? user.displayName || "" : "",
     email: user ? user.email || "" : "",
-    async signIn() { await L.signIn(); },
+    signIn() { return L.signIn(); },
+    signInError: L.signInError,
     async signOut() { await L.signOut(); },
     async myGroups() { return await L.myGroups(); },
     async rememberGroup(code, info) {
