@@ -121,9 +121,26 @@ function sameName(a, b) {
   // "van Gerwen" / "Michael van Gerwen"
   return x.endsWith(" " + y) || y.endsWith(" " + x);
 }
+/* Alle Spieler der 1. Runde, aus denen eine Partie im Turnierbaum entsteht */
+function subtree(m, all = S.matches) {
+  if (m.round === 1) return [m.p1, m.p2].filter(Boolean);
+  return all.filter((x) => x.next === m.id).flatMap((x) => subtree(x, all));
+}
+/* Zeile wie "Littler / Kist – Kuivenhoven / Sevada": Partie über die Spieler der 1. Runde finden */
+function matchByTree(r, matches) {
+  const names = [...r.p1.split("/"), ...r.p2.split("/")].map((x) => x.trim()).filter(Boolean);
+  return S.matches.find((m) => m.round > 1 && m.r1 == null && matches.includes(m) && (() => {
+    const t = subtree(m); return t.length === names.length && names.every((n) => t.some((p) => sameName(p, n)));
+  })());
+}
 function matchOdds(rows, matches) {
   const hit = [], miss = [];
   for (const r of rows) {
+    if (r.p1.includes("/") || r.p2.includes("/")) {
+      const m = matchByTree(r, matches);
+      if (m) hit.push({ m, o1: r.o1, o2: r.o2, start: r.start, tree: true }); else miss.push(r);
+      continue;
+    }
     const open = matches.filter((m) => m.p1 && m.p2 && m.r1 == null);
     let m = open.find((m) => (sameName(m.p1, r.p1) && sameName(m.p2, r.p2)) || (sameName(m.p1, r.p2) && sameName(m.p2, r.p1)));
     let swap = m ? !sameName(m.p1, r.p1) : false;
@@ -473,14 +490,14 @@ function adminRounds() {
   if (S.oddsPreview) {
     const o = S.oddsPreview;
     h += `<p><b>${o.hit.length} Partien zugeordnet</b>${o.miss.length ? `, <span class="wa">${o.miss.length} nicht gefunden</span>` : ""}.</p>
-    <div class="sc"><table><thead><tr><th class="l">Partie</th><th>Q1</th><th>Q2</th><th>Beginn</th></tr></thead><tbody>${o.hit.map((x) => `<tr><td class="l">${esc(x.m.p1)} – ${esc(x.m.p2)}</td><td>${fmtOdd(x.o1)}</td><td>${fmtOdd(x.o2)}</td><td>${x.start ? fmtWhen(x.start) : "–"}</td></tr>`).join("")}</tbody></table></div>
-    ${o.miss.length ? `<p class="wa">Nicht gefunden: ${o.miss.map((x) => esc(x.p1 + " – " + x.p2)).join("; ")}</p>` : ""}
+    <div class="sc"><table><thead><tr><th class="l">Partie</th><th>Q1</th><th>Q2</th><th>Beginn</th></tr></thead><tbody>${o.hit.map((x) => `<tr><td class="l">${x.m.p1 && x.m.p2 ? `${esc(x.m.p1)} – ${esc(x.m.p2)}` : `${esc(roundOf(x.m.round).name)}, Partie ${x.m.no}`}</td><td>${fmtOdd(x.o1)}</td><td>${fmtOdd(x.o2)}</td><td>${x.start ? fmtWhen(x.start) : "–"}</td></tr>`).join("")}</tbody></table></div>
+    ${o.miss.length ? `<p class="wa">Nicht gefunden: ${o.miss.map((x) => esc(x.p1.slice(0, 60) + " – " + x.p2.slice(0, 60))).join("; ")}</p>` : ""}
     <div class="row"><button class="b p" data-act="oddsapply">Übernehmen</button><button class="b" data-act="oddsdrop">Verwerfen</button></div>`;
   }
   h += `<h3 class="sub">Partien</h3>
   <p class="mu">Quoten und Beginn kannst du auch hier einzeln ändern, gespeichert wird beim Verlassen des Feldes. Ein Klick auf ein Ergebnis trägt es ein, sperrt die Tipps und setzt den Sieger in die nächste Runde.</p>
   <div class="row"><label>Beginn für alle offenen Partien <input type="datetime-local" id="tt-allstart"></label><button class="b sm" data-act="allstart">Setzen</button></div>`;
-  for (const m of S.matches.filter((x) => x.round === r)) h += adminRow(m);
+  for (const m of S.matches.filter((x) => x.round === r).sort((a, b) => (a.start ?? 9e15) - (b.start ?? 9e15) || a.no - b.no)) h += adminRow(m);
   h += `</div>` + adminTipCard();
   return h;
 }
