@@ -371,7 +371,7 @@ function viewOverview() {
   return `<div class="card"><h2>Tippübersicht</h2>
   <div class="seg">${rounds.map((x) => `<button class="b sm ${r === x ? "p" : ""}" data-act="ovround" data-r="${x}">${esc(roundOf(x).name)}</button>`).join("")}</div>
   <div class="sc"><table class="ovt"><thead><tr><th class="l">Name</th>${head}<th>Pkt</th></tr></thead><tbody>${rows}</tbody></table></div>
-  <p class="mu">Grün: exakt · Hellgrün: Sieger richtig · Rot: falsch. * = vom Spielleiter nachgetragen. Tipps erscheinen erst ab Spielbeginn.</p></div>`;
+  <p class="mu"><span class="lg ex">exakt</span> <span class="lg ok">Sieger richtig</span> <span class="lg no">falsch</span> · * = vom Spielleiter nachgetragen. Tipps erscheinen erst ab Spielbeginn.</p></div>`;
 }
 
 /* Punkte für Weltmeister / meiste 180er: Quote, gedeckelt; ohne Quote fester Wert */
