@@ -1,5 +1,5 @@
 // Leave26 Tippspiel – Tipprunde mit Quoten für Darts-Turniere (WM).
-import { openStore } from "./tipp-store.js?v=20261207-1530";
+import { openStore } from "./tipp-store.js?v=20261207-1515b";
 
 /* ------------------------------------------------------------------ */
 /* Turnierformat                                                       */
@@ -14,7 +14,7 @@ const WM = [
   { r: 6, name: "Halbfinale", first: 6 },
   { r: 7, name: "Finale", first: 7 },
 ];
-const PAGE_VERSION = "07.12. 15:30";
+const PAGE_VERSION = "07.12. 15:35";
 const DEFAULT_RULES = { exact: 1, exactCap: null, fallback: 1.5, champ: 10, sf: 3, nine: 3 };
 const NINE = [["0", "Keiner"], ["1", "Genau einer"], ["2+", "Zwei oder mehr"]];
 
@@ -405,7 +405,7 @@ function viewOverview() {
   return `<div class="card"><h2>Tippübersicht</h2>
   <div class="seg">${days.map((x) => `<button class="b sm ${d === x ? "p" : ""}" data-act="ovday" data-d="${x}">${dayLabel(x)}</button>`).join("")}</div>
   <div class="sc"><table class="ovt"><thead><tr><th class="l nm">Name</th><th class="pk">Tag</th><th class="pk2">Gesamt</th>${head}</tr></thead><tbody>${rows}</tbody></table></div>
-  <p class="mu"><span class="lg ex">exakt</span> <span class="lg ok">Sieger richtig</span> <span class="lg no">falsch</span> · 🏆 Tagessieger · * vom Spielleiter nachgetragen. Tipps erscheinen erst ab Spielbeginn.</p></div>`;
+  <p class="mu"><span class="lg ex">★ exakt</span> <span class="lg ok">Sieger richtig</span> <span class="lg no">falsch</span> · 🏆 Tagessieger · * vom Spielleiter nachgetragen. Tipps erscheinen erst ab Spielbeginn.</p></div>`;
 }
 
 /* Tipp-Verteilung einer Partie (ab Spielbeginn) */
