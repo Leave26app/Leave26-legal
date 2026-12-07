@@ -14,6 +14,7 @@ const WM = [
   { r: 6, name: "Halbfinale", first: 6 },
   { r: 7, name: "Finale", first: 7 },
 ];
+const PAGE_VERSION = "07.12. 14:45";
 const DEFAULT_RULES = { exact: 1, exactCap: null, fallback: 1.5, champ: 10, sf: 3, nine: 3 };
 const NINE = [["0", "Keiner"], ["1", "Genau einer"], ["2+", "Zwei oder mehr"]];
 
@@ -545,7 +546,7 @@ function adminSettings() {
 function viewAdmin() {
   const tabs = [["runden", "Runden"], ["zusatz", "Zusatzfragen"], ["spieler", "Mitspieler"], ["setup", "Einstellungen"]];
   const v = S.adminView || "runden";
-  return `<div class="seg adm">${tabs.map(([k, t]) => `<button class="b sm ${v === k ? "p" : ""}" data-act="aview" data-v="${k}">${t}</button>`).join("")}</div>` +
+  return `<p class="mu" style="text-align:right;margin:0 0 6px">Seitenstand ${PAGE_VERSION}</p><div class="seg adm">${tabs.map(([k, t]) => `<button class="b sm ${v === k ? "p" : ""}" data-act="aview" data-v="${k}">${t}</button>`).join("")}</div>` +
     ({ runden: adminRounds, zusatz: adminBonus, spieler: adminPlayers, setup: adminSettings }[v])();
 }
 
