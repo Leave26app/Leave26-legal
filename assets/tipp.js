@@ -1,5 +1,5 @@
 // Leave26 Tippspiel – Tipprunde mit Quoten für Darts-Turniere (WM).
-import { openStore } from "./tipp-store.js?v=20261207-1455";
+import { openStore } from "./tipp-store.js?v=20261207-1500";
 
 /* ------------------------------------------------------------------ */
 /* Turnierformat                                                       */
@@ -14,7 +14,7 @@ const WM = [
   { r: 6, name: "Halbfinale", first: 6 },
   { r: 7, name: "Finale", first: 7 },
 ];
-const PAGE_VERSION = "07.12. 14:55";
+const PAGE_VERSION = "07.12. 15:00";
 const DEFAULT_RULES = { exact: 1, exactCap: null, fallback: 1.5, champ: 10, sf: 3, nine: 3 };
 const NINE = [["0", "Keiner"], ["1", "Genau einer"], ["2+", "Zwei oder mehr"]];
 
@@ -532,18 +532,7 @@ function adminPlayers() {
   <div class="ot">${S.players.map((p) => `<span class="chip">${esc(p.name)}${p.uid === S.store.uid ? " (du)" : ` <button class="x" title="Entfernen" data-act="kick" data-u="${p.uid}">×</button>`}</span>`).join("")}</div></div>`;
 }
 function adminSettings() {
-  const R = rules();
-  return `<div class="card"><h2>Punkte</h2>
-  <p class="mu">Normalerweise gibt es die Quoten als Punkte. Diese Werte gelten nur, wenn bei einer Partie oder Zusatzfrage keine Quote eingetragen ist.</p>
-  <div class="grid2">
-    <label>Richtiger Sieger ohne Quote <input class="n" id="tt-r-fallback" value="${R.fallback}"></label>
-    <label>Exakt ohne Quote zusätzlich <input class="n" id="tt-r-exact" value="${R.exact}"></label>
-    <label>Weltmeister ohne Quote <input class="n" id="tt-r-champ" value="${R.champ}"></label>
-    <label>Halbfinalist ohne Quote <input class="n" id="tt-r-sf" value="${R.sf ?? 3}"></label>
-    <label>9-Darter ohne Quote <input class="n" id="tt-r-nine" value="${R.nine}"></label>
-    <label>Ergebnisquote höchstens (leer = ohne Grenze) <input class="n" id="tt-r-exactcap" value="${R.exactCap ?? ""}"></label>
-  </div>
-  <button class="b p" data-act="saverules">Speichern</button></div>` + setupCard(false) + `<details class="card"><summary><b>Tipprunde zurücksetzen</b></summary>
+  return setupCard(false) + `<details class="card"><summary><b>Tipprunde zurücksetzen</b></summary>
   <p class="mu">Löscht alle Tipps, Zusatzfragen-Antworten und eingetragenen Ergebnisse, zum Beispiel nach einem Test. Partien, Quoten, Startzeiten, Zusatzfragen-Quoten und Mitspieler bleiben erhalten. Das lässt sich nicht rückgängig machen.</p>
   <button class="b warn" data-act="reset">Alle Tipps und Ergebnisse löschen</button></details>`;
 }
