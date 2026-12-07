@@ -1,5 +1,5 @@
 // Leave26 Tippspiel – Tipprunde mit Quoten für Darts-Turniere (WM).
-import { openStore } from "./tipp-store.js";
+import { openStore } from "./tipp-store.js?v=20261207-1445";
 
 /* ------------------------------------------------------------------ */
 /* Turnierformat                                                       */
