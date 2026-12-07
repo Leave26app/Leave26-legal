@@ -1,5 +1,5 @@
 // Leave26 Tippspiel – Tipprunde mit Quoten für Darts-Turniere (WM).
-import { openStore } from "./tipp-store.js?v=20261207-1500";
+import { openStore } from "./tipp-store.js?v=20261207-1510";
 
 /* ------------------------------------------------------------------ */
 /* Turnierformat                                                       */
@@ -14,7 +14,7 @@ const WM = [
   { r: 6, name: "Halbfinale", first: 6 },
   { r: 7, name: "Finale", first: 7 },
 ];
-const PAGE_VERSION = "07.12. 15:00";
+const PAGE_VERSION = "07.12. 15:10";
 const DEFAULT_RULES = { exact: 1, exactCap: null, fallback: 1.5, champ: 10, sf: 3, nine: 3 };
 const NINE = [["0", "Keiner"], ["1", "Genau einer"], ["2+", "Zwei oder mehr"]];
 
@@ -374,24 +374,26 @@ function viewOverview() {
   const rounds = [...new Set(S.matches.filter((m) => ready(m) && started(m)).map((m) => m.round))].sort((a, b) => a - b);
   if (!rounds.length) return `<div class="card"><h2>Tippübersicht</h2><p class="mu">Sobald die erste Partie begonnen hat, siehst du hier alle Tipps.</p></div>`;
   const r = rounds.includes(S.ovRound) ? S.ovRound : rounds[rounds.length - 1];
-  const ms = S.matches.filter((m) => m.round === r && ready(m) && started(m)).sort((a, b) => (a.start ?? 0) - (b.start ?? 0) || a.no - b.no);
+  const ms = S.matches.filter((m) => m.round === r && ready(m) && started(m))
+    .sort((a, b) => (b.start ?? 0) - (a.start ?? 0) || b.no - a.no);
   const need = ms.filter((m) => !m.tips && !S.ovTips[m.id]);
   if (need.length && !S.ovLoading) { S.ovLoading = true; Promise.all(need.map((m) => S.store.listTips(S.code, m.id).then((t) => (S.ovTips[m.id] = t)).catch(() => (S.ovTips[m.id] = {})))).then(() => { S.ovLoading = false; render(); }); }
   const R = rules(), short = (n) => (n || "").split(" ").pop().slice(0, 9);
-  const tot = Object.fromEntries(S.players.map((p) => [p.uid, 0]));
   const head = ms.map((m) => `<th title="${esc(m.p1)} – ${esc(m.p2)}">${esc(short(m.p1))}<br>${esc(short(m.p2))}<br><span class="tn">${m.r1 != null ? `${m.r1}:${m.r2}` : "läuft"}</span></th>`).join("");
-  const rows = [...S.players].sort((a, b) => a.name.localeCompare(b.name)).map((p) => `<tr class="${p.uid === S.store.uid ? "q" : ""}"><td class="l">${esc(p.name)}</td>${ms.map((m) => {
+  const cell = (m, p) => {
     const tips = m.tips || S.ovTips[m.id] || {}, t = tips[p.uid];
-    if (!t) return `<td class="mu">–</td>`;
-    const pp = m.r1 != null ? points(m, t, R) : null; if (pp) tot[p.uid] += pp.pts;
+    if (!t) return { h: `<td class="mu">–</td>`, pts: 0 };
+    const pp = m.r1 != null ? points(m, t, R) : null;
     const cls = !pp ? "" : pp.exact ? "ex" : pp.win ? "ok" : "no";
     const adm = m.byAdmin && m.byAdmin[p.uid] ? "*" : "";
-    return `<td class="ov ${cls}"><b class="tn">${t.join(":")}${adm}</b>${pp && pp.pts ? `<br><small>+${fmtPts(pp.pts)}</small>` : ""}</td>`;
-  }).join("")}<td><b>${fmtPts(tot[p.uid])}</b></td></tr>`).join("");
+    return { h: `<td class="ov ${cls}"><b class="tn">${t.join(":")}${adm}</b>${pp && pp.pts ? `<br><small>+${fmtPts(Math.round(pp.pts * 10) / 10)}</small>` : ""}</td>`, pts: pp ? pp.pts : 0 };
+  };
+  const data = S.players.map((p) => { const cs = ms.map((m) => cell(m, p)); return { p, cs, tot: cs.reduce((a, c) => a + c.pts, 0) }; }).sort((a, b) => b.tot - a.tot || a.p.name.localeCompare(b.p.name));
+  const rows = data.map(({ p, cs, tot }) => `<tr class="${p.uid === S.store.uid ? "q" : ""}"><td class="l nm">${esc(p.name)}</td><td class="pk"><b>${fmtPts(Math.round(tot * 10) / 10)}</b></td>${cs.map((c) => c.h).join("")}</tr>`).join("");
   return `<div class="card"><h2>Tippübersicht</h2>
   <div class="seg">${rounds.map((x) => `<button class="b sm ${r === x ? "p" : ""}" data-act="ovround" data-r="${x}">${esc(roundOf(x).name)}</button>`).join("")}</div>
-  <div class="sc"><table class="ovt"><thead><tr><th class="l">Name</th>${head}<th>Pkt</th></tr></thead><tbody>${rows}</tbody></table></div>
-  <p class="mu"><span class="lg ex">exakt</span> <span class="lg ok">Sieger richtig</span> <span class="lg no">falsch</span> · * = vom Spielleiter nachgetragen. Tipps erscheinen erst ab Spielbeginn.</p></div>`;
+  <div class="sc"><table class="ovt"><thead><tr><th class="l nm">Name</th><th class="pk">Pkt</th>${head}</tr></thead><tbody>${rows}</tbody></table></div>
+  <p class="mu"><span class="lg ex">exakt</span> <span class="lg ok">Sieger richtig</span> <span class="lg no">falsch</span> · * = vom Spielleiter nachgetragen. Neueste Partien links. Tipps erscheinen erst ab Spielbeginn.</p></div>`;
 }
 
 /* Punkte für Weltmeister / meiste 180er: Quote, gedeckelt; ohne Quote fester Wert */

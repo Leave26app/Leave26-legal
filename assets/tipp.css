@@ -59,3 +59,6 @@
 .tt .lg.ex{background:#1f9d55;color:#fff}
 .tt .lg.ok{background:rgba(74,222,128,.22);color:#bbf7d0;box-shadow:inset 0 0 0 2px rgba(74,222,128,.7)}
 .tt .lg.no{background:rgba(248,113,113,.22);color:#fecaca;box-shadow:inset 0 0 0 2px rgba(248,113,113,.75)}
+.tt .ovt th.nm,.tt .ovt td.nm{position:sticky;left:0;z-index:2;background:#111a33;min-width:70px}
+.tt .ovt th.pk,.tt .ovt td.pk{position:sticky;left:70px;z-index:2;background:#111a33;border-right:2px solid rgba(255,255,255,.12)}
+.tt .ovt tr.q td.nm,.tt .ovt tr.q td.pk{background:#0f3047}
