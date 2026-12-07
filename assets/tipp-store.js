@@ -60,6 +60,8 @@ async function fireStore(cfg) {
       save(); cb(Object.values(items));
     });
   }
+  // Tipp-Stand für den Spielleiter (tg/{code}/d/{uid}): nur „getippt ja/nein“, keine Ergebnisse.
+  const mark = (code, u, data) => fs.setDoc(d("tg", code, "d", u), { ...data, t: fs.serverTimestamp() }, { merge: true }).catch((e) => console.warn("Tipp-Stand nicht gespeichert", e));
   const bump = (code) => fs.updateDoc(d("tg", code), { mv: fs.increment(1) });
 
   return {
@@ -117,7 +119,7 @@ async function fireStore(cfg) {
     async bumpVersion(code) { await bump(code); },
     async resetTips(code, mids, uids) {
       const refs = [];
-      for (const u of uids) { refs.push(d("tg", code, "my", u), d("tg", code, "b", u)); for (const m of mids) refs.push(d("tg", code, "m", m, "t", u)); }
+      for (const u of uids) { refs.push(d("tg", code, "my", u), d("tg", code, "b", u), d("tg", code, "d", u)); for (const m of mids) refs.push(d("tg", code, "m", m, "t", u)); }
       for (let i = 0; i < refs.length; i += 400) { const b = fs.writeBatch(db); refs.slice(i, i + 400).forEach((r) => b.delete(r)); await b.commit(); }
     },
     async deleteMatches(code, ids) {
@@ -143,9 +145,17 @@ async function fireStore(cfg) {
     async setTip(code, mid, s1, s2) {
       await fs.setDoc(d("tg", code, "m", mid, "t", uid), { uid, s1, s2, t: fs.serverTimestamp() });
       await fs.setDoc(d("tg", code, "my", uid), { tips: { [mid]: [s1, s2] } }, { merge: true });
+      await mark(code, uid, { m: { [mid]: true } });
     },
     async setTipFor(code, mid, u, s1, s2) {
       await fs.setDoc(d("tg", code, "m", mid, "t", u), { uid: u, s1, s2, by: "admin", t: fs.serverTimestamp() });
+      await mark(code, u, { m: { [mid]: true } });
+    },
+    // Nur für den Spielleiter: wer hat welche Partien schon getippt (ohne Ergebnis).
+    async listDone(code) {
+      const q = await fs.getDocs(c("tg", code, "d"));
+      const out = {}; q.forEach((x) => { const y = x.data(); out[x.id] = { m: y.m || {}, bonus: !!y.bonus }; });
+      return out;
     },
     // sig != null: Partie hat begonnen, Tipps ändern sich nur noch durch Nachträge des Spielleiters (in sig).
     async listTips(code, mid, sig = null) {
@@ -163,6 +173,7 @@ async function fireStore(cfg) {
     },
     async setBonus(code, data) {
       await fs.setDoc(d("tg", code, "b", uid), { ...data, uid, t: fs.serverTimestamp() });
+      await mark(code, uid, { bonus: true });
     },
     // Nach Tippschluss ändern sich die Antworten nicht mehr: einmal laden, dann aus dem Speicher.
     async listBonus(code, lock = null) {
@@ -176,6 +187,7 @@ async function fireStore(cfg) {
     async deleteTip(code, mid) {
       await fs.deleteDoc(d("tg", code, "m", mid, "t", uid));
       await fs.setDoc(d("tg", code, "my", uid), { tips: { [mid]: fs.deleteField() } }, { merge: true });
+      await mark(code, uid, { m: { [mid]: fs.deleteField() } });
     },
   };
 }
@@ -257,6 +269,7 @@ function localStore(o = {}) {
     async setTipFor(code, mid, u, s1, s2) { upd(code, (y) => { (y.t[mid] = y.t[mid] || {})[u] = [s1, s2]; }); },
     async getBonus(code) { const x = g(code); return x.b[uid] || null; },
     async setBonus(code, data) { upd(code, (x) => { x.b[uid] = { ...data, uid }; }); },
+    async listDone(code) { const x = g(code), out = {}; for (const [mid, t] of Object.entries(x.t)) for (const u of Object.keys(t)) (out[u] = out[u] || { m: {}, bonus: false }).m[mid] = true; for (const u of Object.keys(x.b)) (out[u] = out[u] || { m: {}, bonus: false }).bonus = true; return out; },
     async listBonus(code) { const x = g(code); return Object.values(x.b); },
   };
 }

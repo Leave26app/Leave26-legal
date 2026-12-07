@@ -1,5 +1,5 @@
 // Leave26 Tippspiel – Tipprunde mit Quoten für Darts-Turniere (WM).
-import { openStore } from "./tipp-store.js?v=20261207-1730";
+import { openStore } from "./tipp-store.js?v=20261207-1800";
 
 /* ------------------------------------------------------------------ */
 /* Turnierformat                                                       */
@@ -14,7 +14,7 @@ const WM = [
   { r: 6, name: "Halbfinale", first: 6 },
   { r: 7, name: "Finale", first: 7 },
 ];
-const PAGE_VERSION = "07.12. 17:30";
+const PAGE_VERSION = "07.12. 18:00";
 const DEFAULT_RULES = { exact: 1, exactCap: null, fallback: 1.5, champ: 10, sf: 3, nine: 3 };
 const NINE = [["0", "Keiner"], ["1", "Genau einer"], ["2+", "Zwei oder mehr"]];
 
@@ -616,10 +616,34 @@ function adminBonus() {
   <button class="b" data-act="savebonusres">Auflösung speichern</button></div>`;
 }
 function adminPlayers() {
-  return `<div class="card"><h2>Einladen</h2>
+  if (S.done === undefined && S.store.listDone) { S.done = null; S.store.listDone(S.code).then((x) => { S.done = x; render(); }).catch(() => { S.done = false; render(); }); }
+  return doneCard() + `<div class="card"><h2>Einladen</h2>
   <div class="row"><input readonly id="tt-link" value="${esc(inviteLink())}" style="flex:1"><button class="b" data-act="copy">Kopieren</button></div>
   <p class="mu">${S.players.length} Mitspieler. Mit × entfernst du jemanden aus der Runde.</p>
   <div class="ot">${S.players.map((p) => `<span class="chip">${esc(p.name)}${p.uid === S.store.uid ? " (du)" : ` <button class="x" title="Entfernen" data-act="kick" data-u="${p.uid}">×</button>`}</span>`).join("")}</div></div>`;
+}
+// Wer hat die nächsten Partien schon getippt? Nur ja/nein, keine Ergebnisse.
+function doneCard() {
+  const open = S.matches.filter((m) => ready(m) && !started(m) && m.start != null).sort((a, b) => a.start - b.start);
+  const days = [...new Set(open.map((m) => dayKey(m.start)))].slice(0, 2);
+  const ms = open.filter((m) => days.includes(dayKey(m.start)));
+  const bonusOpen = !bonusLocked();
+  let h = `<div class="card"><h2>Wer hat schon getippt?</h2>`;
+  if (S.done === null) return h + `<p class="mu">Lädt …</p></div>`;
+  if (S.done === false) return h + `<p class="wa">Konnte den Tipp-Stand nicht laden. Sind die neuen Datenbankregeln (Block <code>/d/{uid}</code>) veröffentlicht?</p></div>`;
+  if (!ms.length && !bonusOpen) return h + `<p class="mu">Gerade sind keine Partien offen.</p></div>`;
+  h += `<p class="mu">${ms.length ? `Die nächsten ${ms.length} Partien (${days.map(dayLabel).join(" und ")})` : "Keine offenen Partien"}${bonusOpen ? " und die Zusatzfragen" : ""}. Du siehst nur, <b>ob</b> getippt wurde, nicht was.</p>`;
+  const rows = S.players.map((p) => {
+    const dn = (S.done || {})[p.uid] || { m: {}, bonus: false };
+    const miss = ms.filter((m) => !dn.m[m.id]);
+    return { p, miss, bonus: dn.bonus, n: ms.length - miss.length };
+  }).sort((a, b) => b.miss.length - a.miss.length || (a.bonus - b.bonus) || a.p.name.localeCompare(b.p.name));
+  const last = (n) => String(n || "").split(" ").slice(-1)[0];
+  h += `<div class="dn">${rows.map((r) => `<div class="dnr ${r.miss.length || (bonusOpen && !r.bonus) ? "" : "ok"}">
+    <div class="dnh"><b>${esc(r.p.name)}</b><span>${ms.length ? `${r.n}/${ms.length}` : ""}${bonusOpen ? ` · Zusatzfragen ${r.bonus ? "✓" : "fehlen"}` : ""}</span></div>
+    ${r.miss.length && r.miss.length < ms.length ? `<div class="dnm">Fehlt: ${r.miss.map((m) => `<i>${esc(last(m.p1))} – ${esc(last(m.p2))}</i>`).join("")}</div>` : r.miss.length ? `<div class="dnm">Noch nichts getippt</div>` : ""}</div>`).join("")}</div>
+  <div class="row"><button class="b sm" data-act="donereload">Aktualisieren</button></div></div>`;
+  return h;
 }
 function adminSettings() {
   return setupCard(false) + `<details class="card"><summary><b>Tipprunde zurücksetzen</b></summary>
@@ -780,7 +804,8 @@ async function act(e) {
       await st.updateGroup(code, { rules: R }); toast("Gespeichert.");
     }
     else if (a === "saveblock") { await st.updateGroup(code, { bonusLock: fromLocalInput($("#tt-block").value) }); toast("Tippschluss gespeichert."); }
-    else if (a === "aview") { S.adminView = t.dataset.v; S.oddsPreview = null; render(); }
+    else if (a === "aview") { S.adminView = t.dataset.v; S.oddsPreview = null; if (t.dataset.v === "spieler") S.done = undefined; render(); }
+    else if (a === "donereload") { S.done = undefined; render(); }
     else if (a === "savebonusodds") {
       const names = allPlayers();
       const c = parseBonusOdds($("#tt-bo-champ").value, names), f = parseBonusOdds($("#tt-bo-sf").value, names);

@@ -95,3 +95,12 @@
 .tt .ctx-sw{max-width:44%;flex:none}
 .tt .myg{display:grid;gap:8px}
 .tt .myg .b{display:flex;justify-content:space-between;align-items:center;text-align:left;padding:12px 14px}
+
+/* Spielleiter: Tipp-Stand */
+.tt .dn{display:grid;gap:6px;margin:10px 0}
+.tt .dnr{padding:10px 12px;border-radius:10px;background:rgba(255,255,255,.05);border-left:3px solid #ff8f8f}
+.tt .dnr.ok{border-left-color:#3ddc97;opacity:.75}
+.tt .dnh{display:flex;justify-content:space-between;gap:10px}
+.tt .dnh span{color:var(--ink-2,#b9bfd8);font-size:14px;white-space:nowrap}
+.tt .dnm{margin-top:6px;font-size:13px;color:var(--ink-2,#b9bfd8);display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+.tt .dnm i{font-style:normal;padding:2px 8px;border-radius:999px;background:rgba(255,255,255,.07)}
