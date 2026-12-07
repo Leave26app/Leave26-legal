@@ -1,5 +1,5 @@
 // Leave26 Tippspiel – Tipprunde mit Quoten für Darts-Turniere (WM).
-import { openStore } from "./tipp-store.js?v=20261207-1540";
+import { openStore } from "./tipp-store.js?v=20261207-1600";
 
 /* ------------------------------------------------------------------ */
 /* Turnierformat                                                       */
@@ -14,7 +14,7 @@ const WM = [
   { r: 6, name: "Halbfinale", first: 6 },
   { r: 7, name: "Finale", first: 7 },
 ];
-const PAGE_VERSION = "07.12. 15:40";
+const PAGE_VERSION = "07.12. 16:00";
 const DEFAULT_RULES = { exact: 1, exactCap: null, fallback: 1.5, champ: 10, sf: 3, nine: 3 };
 const NINE = [["0", "Keiner"], ["1", "Genau einer"], ["2+", "Zwei oder mehr"]];
 
@@ -439,6 +439,27 @@ function playerSelect(id, val, kind, locked) {
   const list = [...allPlayers()].sort((a, b) => (bonusOdd(kind, a) ?? 9e9) - (bonusOdd(kind, b) ?? 9e9) || a.localeCompare(b));
   return `<select id="${id}" ${locked ? "disabled" : ""}><option value="">– wählen –</option>${list.map((n) => `<option value="${esc(n)}" ${n === val ? "selected" : ""}>${esc(n)} · ${fmtPts(bonusPts(kind, n))} Pkt</option>`).join("")}</select>`;
 }
+function bonusAnswers() {
+  const br = S.group.bonusResult || {}, all = S.bonusAll || [], name = (u) => nameOf(u);
+  const group = (key) => { const m = new Map(); for (const x of all) { const vals = key === "sf" ? (x.sf || []) : x[key] != null ? [x[key]] : []; for (const v of vals) { if (!m.has(v)) m.set(v, []); m.get(v).push(name(x.uid)); } } return [...m.entries()].sort((a, b) => b[1].length - a[1].length || String(a[0]).localeCompare(String(b[0]))); };
+  const nineName = (k) => (NINE.find((x) => x[0] === k) || [0, k])[1];
+  const block = (title, kind, rows, isHit, label = (v) => v) => `<div class="ba"><h3 class="sub">${title}</h3>${rows.length ? rows.map(([v, ns]) => {
+    const hit = isHit(v);
+    const pct = Math.round((ns.length / Math.max(1, all.length)) * 100);
+    return `<div class="bar ${hit === true ? "hit" : hit === false ? "miss" : ""}"><div class="bh"><b>${hit === true ? "✓ " : ""}${esc(label(v))}</b><span class="pt">${fmtPts(bonusPts(kind, v))} Pkt</span></div>
+      <div class="bm"><span style="width:${pct}%"></span><em>${ns.length}</em></div><div class="bn">${ns.map((n) => `<i>${esc(n)}</i>`).join("")}</div></div>`;
+  }).join("") : `<p class="mu">Keine Antworten.</p>`}</div>`;
+  const champDone = br.champ != null, sfDone = Array.isArray(br.sf) && br.sf.length, nineDone = br.nine != null;
+  let h = `<div class="card"><h2>Alle Antworten</h2><p class="mu">${all.length} Mitspieler haben geantwortet. ${champDone || sfDone || nineDone ? "✓ = richtig." : "Aufgelöst wird am Ende der WM."}</p>`;
+  h += block("Weltmeister", "champ", group("champ"), (v) => (champDone ? v === br.champ : null));
+  h += block("Halbfinale", "sf", group("sf"), (v) => (sfDone ? br.sf.includes(v) : null));
+  h += block("9-Darter", "nine", group("nine"), (v) => (nineDone ? v === br.nine : null), nineName);
+  if (champDone || sfDone || nineDone) {
+    const rows = all.map((x) => ({ x, p: bonusScore(x) })).sort((a, b) => b.p - a.p);
+    h += `<h3 class="sub">Punkte aus Zusatzfragen</h3><div class="sc"><table><tbody>${rows.map(({ x, p }) => `<tr><td class="l">${esc(name(x.uid))}</td><td><b>${fmtPts(Math.round(p * 10) / 10)}</b></td></tr>`).join("")}</tbody></table></div>`;
+  }
+  return h + `</div>`;
+}
 function viewBonus() {
   const b = S.bonus || {}, locked = bonusLocked(), sf = Array.isArray(b.sf) ? b.sf : [];
   let h = `<div class="card"><h2>Zusatzfragen</h2>
@@ -449,26 +470,38 @@ function viewBonus() {
   <div class="bq"><label>Wie viele 9-Darter gibt es bei der WM?</label>
     <select id="tt-nine" ${locked ? "disabled" : ""}><option value="">– wählen –</option>${NINE.map(([k, t]) => `<option value="${k}" ${b.nine === k ? "selected" : ""}>${t} · ${fmtPts(bonusPts("nine", k))} Pkt</option>`).join("")}</select></div>
   ${locked ? "" : `<button class="b p" data-act="savebonus">Speichern</button>`}</div>`;
-  if (locked && S.bonusAll) {
-    const br = S.group.bonusResult || {}, nn = (k) => (NINE.find((x) => x[0] === k) || [0, "–"])[1];
-    h += `<div class="card"><h2>Alle Antworten</h2><div class="sc"><table><thead><tr><th class="l">Name</th><th class="l">Weltmeister</th><th class="l">Halbfinale</th><th>9-Darter</th><th>Pkt</th></tr></thead><tbody>${S.bonusAll.map((x) => `<tr><td class="l">${esc(nameOf(x.uid))}</td><td class="l ${br.champ && x.champ === br.champ ? "ac" : ""}">${esc(x.champ || "–")}</td><td class="l">${(x.sf || []).map((n) => `<span class="${Array.isArray(br.sf) && br.sf.includes(n) ? "ac" : ""}">${esc(n)}</span>`).join(", ") || "–"}</td><td class="${br.nine != null && x.nine === br.nine ? "ac" : ""}">${esc(nn(x.nine))}</td><td>${fmtPts(bonusScore(x))}</td></tr>`).join("")}</tbody></table></div></div>`;
-  }
+  if (locked && S.bonusAll) h += bonusAnswers();
   return h;
 }
 function viewRegeln() {
   const R = rules();
-  return `<div class="card"><h2>So gibt es Punkte</h2>
+  return `<div class="card"><h2>Tippen</h2>
   <ul class="rl">
     <li>Pro Partie tippst du das Satzergebnis, zum Beispiel 3:1. Damit tippst du auch den Sieger.</li>
-    <li><b>Richtiger Sieger:</b> du bekommst die Siegquote als Punkte. Tippst du richtig auf den Aussenseiter mit Quote 3,50, gibt es 3,5 Punkte, beim Favoriten mit 1,20 nur 1,2.</li>
-    <li><b>Exaktes Ergebnis:</b> statt der Siegquote bekommst du die Ergebnisquote. Sie steht klein unter jedem Ergebnis, zum Beispiel 3:1 · 4,4. Je unwahrscheinlicher das Ergebnis, desto mehr Punkte${R.exactCap ? `, höchstens ${fmtPts(R.exactCap)}` : ""}.</li>
-    <li>Die Ergebnisquoten werden aus den Siegquoten berechnet: Wer als Favorit gilt, gewinnt auch die einzelnen Sätze eher.</li>
-    <li>Fehlt bei einer Partie die Quote, zählt ein richtiger Sieger ${fmtPts(R.fallback)} Pkt, ein exaktes Ergebnis ${fmtPts(R.fallback + R.exact)} Pkt.</li>
-    <li>Es zählt die Quote, die bei Spielbeginn eingetragen ist.</li>
-    <li>Tippen geht bis zum Spielbeginn. Danach sind die Tipps gesperrt, und erst dann siehst du die Tipps der anderen.</li>
-    <li><b>Zusatzfragen:</b> Weltmeister, die 4 Halbfinalisten und die Anzahl 9-Darter. Für jede richtige Antwort gibt es ihre Quote als Punkte, beim Halbfinale für jeden richtigen Spieler. Die Quoten stehen direkt bei der Auswahl.</li>
-    <li>Der Spielleiter kann vergessene Tipps nachtragen. Sie sind in der Übersicht mit * markiert.</li>
-    <li>Gleichstand in der Rangliste: mehr exakte Ergebnisse liegt vorne.</li>
+    <li><b>Tippschluss</b> ist der Beginn der Session, also 13:30 oder 20:00 Uhr, auch wenn die Partie selbst später startet. Danach ist der Tipp gesperrt.</li>
+    <li>Bis zum Tippschluss kannst du deinen Tipp jederzeit ändern. Die Tipps der anderen und die Tipp-Verteilung siehst du erst ab Spielbeginn.</li>
+    <li>Die Paarungen ab der 2. Runde erscheinen, sobald die Ergebnisse der Runde davor eingetragen sind.</li>
+  </ul></div>
+  <div class="card"><h2>Punkte pro Partie</h2>
+  <ul class="rl">
+    <li><b>Richtiger Sieger:</b> Du bekommst die Siegquote als Punkte. Richtig auf den Aussenseiter mit Quote 3,50 gibt 3,5 Punkte, auf den Favoriten mit 1,20 nur 1,2.</li>
+    <li><b>Exaktes Ergebnis:</b> Statt der Siegquote bekommst du die Ergebnisquote. Sie steht klein unter jedem Ergebnis, zum Beispiel 3:1 · 4,4. Je unwahrscheinlicher das Ergebnis, desto mehr Punkte${R.exactCap ? `, höchstens ${fmtPts(R.exactCap)}` : ", ohne Obergrenze"}.</li>
+    <li>Die Ergebnisquoten werden aus den beiden Siegquoten berechnet. Es zählen die Quoten, die bei Spielbeginn eingetragen sind.</li>
+    <li>Falscher Sieger: 0 Punkte.</li>
+  </ul></div>
+  <div class="card"><h2>Zusatzfragen</h2>
+  <ul class="rl">
+    <li><b>Weltmeister:</b> Trifft dein Tipp, bekommst du seine Quote als Punkte.</li>
+    <li><b>Halbfinale:</b> Du wählst 4 Spieler. Für jeden, der das Halbfinale erreicht, gibt es seine Quote.</li>
+    <li><b>9-Darter:</b> keiner, genau einer oder zwei und mehr bei der ganzen WM. Für die richtige Antwort gibt es ihre Quote.</li>
+    <li>Die Quoten stehen direkt bei der Auswahl. Tippbar bis ${S.group?.bonusLock ? fmtWhen(S.group.bonusLock) : "zum Start des Turniers"}, danach siehst du die Antworten aller.</li>
+  </ul></div>
+  <div class="card"><h2>Wertung</h2>
+  <ul class="rl">
+    <li><b>Rangliste:</b> Gesamt mit Zusatzfragen oder pro Runde. Die Pfeile zeigen, wie sich die Plätze durch den letzten Spieltag verändert haben.</li>
+    <li><b>Übersicht:</b> Alle Tipps eines Spieltags. Gold heisst exakt, Grün Sieger richtig, Rot falsch. Wer an einem Tag die meisten Punkte holt, ist Tagessieger 🏆.</li>
+    <li>Gleichstand: Mehr exakte Ergebnisse liegt vorne.</li>
+    <li>Hat jemand einen Tipp vergessen, kann der Spielleiter ihn nachtragen. Er ist für alle mit * markiert.</li>
   </ul></div>
   <div class="card"><h2>Einladen</h2><p class="mu">Schick diesen Link an deine Freunde:</p>
   <div class="row"><input readonly id="tt-link" value="${esc(inviteLink())}" style="flex:1"><button class="b" data-act="copy">Kopieren</button></div>
