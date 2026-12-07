@@ -49,3 +49,8 @@
 .tt .ovt td.ov.ok{background:rgba(70,200,120,.15)}
 .tt .ovt td.ov.no{background:rgba(255,90,90,.15)}
 .tt .ovt td.ov small{opacity:.75}
+
+.tt .seg.adm{margin-bottom:12px}
+.tt label.blk{display:flex;flex-direction:column;align-items:stretch;gap:6px;margin:10px 0}
+.tt .blk{margin:12px 0}
+.tt .blk textarea{display:block;width:100%;box-sizing:border-box;margin-top:6px}

@@ -435,16 +435,10 @@ function viewRegeln() {
 function inviteLink() { const u = new URL(location.href); u.search = "?g=" + S.code; u.hash = ""; return u.toString(); }
 
 /* ---------------------------- Spielleiter ------------------------- */
-function viewAdmin() {
-  const R = rules();
-  let h = `<div class="card"><h2>Einladen</h2>
-  <div class="row"><input readonly id="tt-link" value="${esc(inviteLink())}" style="flex:1"><button class="b" data-act="copy">Kopieren</button></div>
-  <p class="mu">${S.players.length} Mitspieler</p>
-  <div class="ot">${S.players.map((p) => `<span class="chip">${esc(p.name)}${p.uid === S.store.uid ? "" : ` <button class="x" title="Entfernen" data-act="kick" data-u="${p.uid}">×</button>`}</span>`).join("")}</div></div>`;
-
-  h += `<details class="card"${S.matches.length ? "" : " open"}><summary><b>Partien einfügen</b></summary>
-  <p class="mu">Kopier die Paarungen der 1. Runde in der Reihenfolge des Turnierbaums, eine Partie pro Zeile, zum Beispiel <code>Littler – Gegner 1,15 5,50</code>. Datum- und Uhrzeitzeilen werden erkannt. Bei 64 Partien baut die Seite den ganzen WM-Turnierbaum.</p>
-  <textarea id="tt-paste" rows="8" placeholder="Fr, 11.12.2026&#10;20:00 Luke Littler – Max Mustermann 1,05 9,00"></textarea>
+function setupCard(open) {
+  let h = `<details class="card"${open ? " open" : ""}><summary><b>${S.matches.length ? "Partien neu anlegen" : "Turnier anlegen"}</b></summary>
+  <p class="mu">Kopier die Paarungen der 1. Runde in der Reihenfolge des Turnierbaums hinein, eine Partie pro Zeile, mit Datumszeilen, Uhrzeit und Quoten, zum Beispiel <code>20:00 Littler – Kist 1,04 15,00</code>. Bei 64 Partien baut die Seite den ganzen WM-Turnierbaum bis zum Finale.</p>
+  <textarea id="tt-paste" rows="8" placeholder="Fr, 11.12.2026&#10;20:00 Luke Littler – Christian Kist 1,04 15,00"></textarea>
   <div class="row"><button class="b" data-act="parse">Vorschau</button></div>`;
   if (S.preview) {
     const p = S.preview;
@@ -456,68 +450,93 @@ function viewAdmin() {
     <button class="b" data-act="unpreview">Verwerfen</button></div>
     ${S.matches.length && p.length === 64 ? `<p class="wa">Achtung: Der Turnierbaum ersetzt alle bisherigen Partien samt Tipps.</p>` : ""}`;
   }
-  h += `</details>`;
-
-  if (S.matches.length) {
-    h += `<details class="card"${S.oddsPreview ? " open" : ""}><summary><b>Quoten und Zeiten einfügen</b></summary>
-    <p class="mu">Kopier eine Liste mit Quoten hinein, eine Partie pro Zeile, zum Beispiel <code>Littler – Kist 1,05 11,00</code>. Die Seite findet die Partie über die Namen, auch wenn die Spieler vertauscht sind. Steht eine Uhrzeit dabei (und darüber eine Datumszeile), wird auch der Beginn übernommen.</p>
-    <textarea id="tt-odds" rows="8" placeholder="Fr, 11.12.2026&#10;20:00 Luke Littler – Christian Kist 1,05 11,00"></textarea>
-    <div class="row"><button class="b" data-act="oddsparse">Vorschau</button></div>`;
-    if (S.oddsPreview) {
-      const o = S.oddsPreview;
-      h += `<p><b>${o.hit.length} Partien zugeordnet</b>${o.miss.length ? `, <span class="wa">${o.miss.length} nicht gefunden</span>` : ""}.</p>
-      <div class="sc"><table><thead><tr><th class="l">Partie</th><th>Q1</th><th>Q2</th><th>Beginn</th></tr></thead><tbody>${o.hit.map((x) => `<tr><td class="l">${esc(x.m.p1)} – ${esc(x.m.p2)}</td><td>${fmtOdd(x.o1)}</td><td>${fmtOdd(x.o2)}</td><td>${x.start ? fmtWhen(x.start) : "–"}</td></tr>`).join("")}</tbody></table></div>
-      ${o.miss.length ? `<p class="wa">Nicht gefunden: ${o.miss.map((x) => esc(x.p1 + " – " + x.p2)).join("; ")}</p>` : ""}
-      <div class="row"><button class="b p" data-act="oddsapply">Übernehmen</button><button class="b" data-act="oddsdrop">Verwerfen</button></div>`;
-    }
-    h += `</details>`;
+  return h + `</details>`;
+}
+function roundStatus(r) {
+  const ms = S.matches.filter((m) => m.round === r), rd = ms.filter(ready);
+  return { all: ms.length, ready: rd.length, noOdds: rd.filter((m) => !started(m) && (!m.o1 || !m.o2)).length, noTime: rd.filter((m) => m.start == null && !m.locked).length, done: ms.filter((m) => m.r1 != null).length };
+}
+function adminRounds() {
+  if (!S.matches.length) return setupCard(true);
+  const rounds = [...new Set(S.matches.map((m) => m.round))].sort((a, b) => a - b);
+  const r = rounds.includes(S.adminRound) ? S.adminRound : (rounds.find((x) => S.matches.some((m) => m.round === x && m.r1 == null)) ?? rounds[0]);
+  S.adminRound = r;
+  let h = `<div class="seg">${rounds.map((x) => { const st = roundStatus(x), warn = st.ready && (st.noOdds || st.noTime); return `<button class="b sm ${r === x ? "p" : ""}" data-act="around" data-r="${x}">${esc(roundOf(x).name)}${warn ? " ●" : st.done === st.all ? " ✓" : ""}</button>`; }).join("")}</div>`;
+  const st = roundStatus(r);
+  h += `<div class="card"><h2>${esc(roundOf(r).name)}</h2>
+  <p class="mu">${st.ready} von ${st.all} Paarungen stehen fest · ${st.done} beendet${st.noOdds ? ` · <span class="wa">${st.noOdds} ohne Quote</span>` : ""}${st.noTime ? ` · <span class="wa">${st.noTime} ohne Beginn</span>` : ""}</p>
+  ${st.ready < st.all ? `<p class="mu">Die übrigen Paarungen entstehen automatisch, sobald du die Ergebnisse der Runde davor einträgst.</p>` : ""}
+  <h3 class="sub">Quoten und Zeiten einfügen</h3>
+  <p class="mu">Eine Partie pro Zeile, zum Beispiel <code>Littler – Price 1,55 2,45</code>. Mit Datumszeile darüber und Uhrzeit vorne wird auch der Beginn gesetzt. Die Seite sucht die Partien in dieser Runde über die Namen, Reihenfolge egal.</p>
+  <textarea id="tt-odds" rows="5" placeholder="Sa, 02.01.2027&#10;20:00 Luke Littler – Gerwyn Price 1,55 2,45"></textarea>
+  <div class="row"><button class="b" data-act="oddsparse">Vorschau</button></div>`;
+  if (S.oddsPreview) {
+    const o = S.oddsPreview;
+    h += `<p><b>${o.hit.length} Partien zugeordnet</b>${o.miss.length ? `, <span class="wa">${o.miss.length} nicht gefunden</span>` : ""}.</p>
+    <div class="sc"><table><thead><tr><th class="l">Partie</th><th>Q1</th><th>Q2</th><th>Beginn</th></tr></thead><tbody>${o.hit.map((x) => `<tr><td class="l">${esc(x.m.p1)} – ${esc(x.m.p2)}</td><td>${fmtOdd(x.o1)}</td><td>${fmtOdd(x.o2)}</td><td>${x.start ? fmtWhen(x.start) : "–"}</td></tr>`).join("")}</tbody></table></div>
+    ${o.miss.length ? `<p class="wa">Nicht gefunden: ${o.miss.map((x) => esc(x.p1 + " – " + x.p2)).join("; ")}</p>` : ""}
+    <div class="row"><button class="b p" data-act="oddsapply">Übernehmen</button><button class="b" data-act="oddsdrop">Verwerfen</button></div>`;
   }
-
-  h += `<details class="card"><summary><b>Regeln und Zusatzfragen</b></summary>
+  h += `<h3 class="sub">Partien</h3>
+  <p class="mu">Quoten und Beginn kannst du auch hier einzeln ändern, gespeichert wird beim Verlassen des Feldes. Ein Klick auf ein Ergebnis trägt es ein, sperrt die Tipps und setzt den Sieger in die nächste Runde.</p>
+  <div class="row"><label>Beginn für alle offenen Partien <input type="datetime-local" id="tt-allstart"></label><button class="b sm" data-act="allstart">Setzen</button></div>`;
+  for (const m of S.matches.filter((x) => x.round === r)) h += adminRow(m);
+  h += `</div>` + adminTipCard();
+  return h;
+}
+function adminBonus() {
+  const br = S.group.bonusResult || {};
+  return `<div class="card"><h2>1. Tippschluss</h2>
+  <p class="mu">Bis wann die Zusatzfragen getippt werden können, am besten Beginn der ersten Partie.</p>
+  <div class="row"><input type="datetime-local" id="tt-block" value="${toLocalInput(S.group.bonusLock)}"><button class="b p" data-act="saveblock">Speichern</button></div>
+  ${S.group.bonusLock ? `<p class="mu">Aktuell: ${fmtWhen(S.group.bonusLock)}${bonusLocked() ? " (gesperrt)" : ""}</p>` : `<p class="wa">Noch kein Tippschluss gesetzt.</p>`}</div>
+  <div class="card"><h2>2. Quoten</h2>
+  <p class="mu">Ein Spieler pro Zeile mit Quote, zum Beispiel <code>Luke Littler 2,3</code>. Die Namen werden den Spielern der Auslosung zugeordnet.</p>
+  <div class="blk"><b>Weltmeister</b> <span class="mu">(${Object.keys(S.group.bonusOdds?.champ || {}).length} Quoten gespeichert)</span><textarea id="tt-bo-champ" rows="5">${esc(oddsText("champ"))}</textarea></div>
+  <div class="blk"><b>Halbfinale</b> <span class="mu">(${Object.keys(S.group.bonusOdds?.sf || {}).length} Quoten gespeichert)</span><textarea id="tt-bo-sf" rows="5">${esc(oddsText("sf"))}</textarea></div>
+  <div class="grid2">${NINE.map(([k, t]) => `<label>9-Darter: ${t} <input class="n" id="tt-bo-n${k.replace("+", "p")}" value="${bonusOdd("nine", k) ?? ""}"></label>`).join("")}</div>
+  <button class="b p" data-act="savebonusodds">Quoten speichern</button></div>
+  <div class="card"><h2>3. Auflösung</h2>
+  <p class="mu">Erst am Ende der WM eintragen. Die Halbfinalisten kannst du schon nach dem Viertelfinale eintragen.</p>
   <div class="grid2">
-    <label>Ergebnisquote höchstens (leer = ohne Grenze) <input class="n" id="tt-r-exactcap" value="${R.exactCap ?? ""}"></label>
-    <label>Bonus exakt ohne Quote <input class="n" id="tt-r-exact" value="${R.exact}"></label>
-    <label>Punkte ohne Quote <input class="n" id="tt-r-fallback" value="${R.fallback}"></label>
+    <label>Weltmeister <select id="tt-res-champ"><option value="">–</option>${allPlayers().map((n) => `<option ${br.champ === n ? "selected" : ""}>${esc(n)}</option>`).join("")}</select></label>
+    ${[0, 1, 2, 3].map((i) => `<label>Halbfinalist ${i + 1} <select id="tt-res-sf${i}"><option value="">–</option>${allPlayers().map((n) => `<option ${(br.sf || [])[i] === n ? "selected" : ""}>${esc(n)}</option>`).join("")}</select></label>`).join("")}
+    <label>9-Darter <select id="tt-res-nine"><option value="">–</option>${NINE.map(([k, t]) => `<option value="${k}" ${br.nine === k ? "selected" : ""}>${t}</option>`).join("")}</select></label>
+  </div>
+  <button class="b" data-act="savebonusres">Auflösung speichern</button></div>`;
+}
+function adminPlayers() {
+  return `<div class="card"><h2>Einladen</h2>
+  <div class="row"><input readonly id="tt-link" value="${esc(inviteLink())}" style="flex:1"><button class="b" data-act="copy">Kopieren</button></div>
+  <p class="mu">${S.players.length} Mitspieler. Mit × entfernst du jemanden aus der Runde.</p>
+  <div class="ot">${S.players.map((p) => `<span class="chip">${esc(p.name)}${p.uid === S.store.uid ? " (du)" : ` <button class="x" title="Entfernen" data-act="kick" data-u="${p.uid}">×</button>`}</span>`).join("")}</div></div>`;
+}
+function adminSettings() {
+  const R = rules();
+  return `<div class="card"><h2>Punkte</h2>
+  <p class="mu">Normalerweise gibt es die Quoten als Punkte. Diese Werte gelten nur, wenn bei einer Partie oder Zusatzfrage keine Quote eingetragen ist.</p>
+  <div class="grid2">
+    <label>Richtiger Sieger ohne Quote <input class="n" id="tt-r-fallback" value="${R.fallback}"></label>
+    <label>Exakt ohne Quote zusätzlich <input class="n" id="tt-r-exact" value="${R.exact}"></label>
     <label>Weltmeister ohne Quote <input class="n" id="tt-r-champ" value="${R.champ}"></label>
     <label>Halbfinalist ohne Quote <input class="n" id="tt-r-sf" value="${R.sf ?? 3}"></label>
     <label>9-Darter ohne Quote <input class="n" id="tt-r-nine" value="${R.nine}"></label>
-    <label>Zusatzfragen tippbar bis <input type="datetime-local" id="tt-block" value="${toLocalInput(S.group.bonusLock)}"></label>
+    <label>Ergebnisquote höchstens (leer = ohne Grenze) <input class="n" id="tt-r-exactcap" value="${R.exactCap ?? ""}"></label>
   </div>
-  <button class="b p" data-act="saverules">Regeln speichern</button>
-  <h3 class="sub">Quoten für die Zusatzfragen</h3>
-  <p class="mu">Ein Spieler pro Zeile mit Quote, zum Beispiel <code>Luke Littler 2,3</code>.</p>
-  <div class="grid2"><label style="flex-direction:column;align-items:stretch">Weltmeister<textarea id="tt-bo-champ" rows="6">${esc(oddsText("champ"))}</textarea></label>
-  <label style="flex-direction:column;align-items:stretch">Halbfinale<textarea id="tt-bo-sf" rows="6">${esc(oddsText("sf"))}</textarea></label></div>
-  <div class="grid2">${NINE.map(([k, t]) => `<label>9-Darter: ${t} <input class="n" id="tt-bo-n${k.replace("+", "p")}" value="${bonusOdd("nine", k) ?? ""}"></label>`).join("")}</div>
-  <button class="b" data-act="savebonusodds">Quoten speichern</button>
-  <h3 class="sub">Auflösung der Zusatzfragen</h3>
-  <div class="grid2">
-    <label>Weltmeister <select id="tt-res-champ"><option value="">–</option>${allPlayers().map((n) => `<option ${S.group.bonusResult?.champ === n ? "selected" : ""}>${esc(n)}</option>`).join("")}</select></label>
-    ${[0, 1, 2, 3].map((i) => `<label>Halbfinalist ${i + 1} <select id="tt-res-sf${i}"><option value="">–</option>${allPlayers().map((n) => `<option ${(S.group.bonusResult?.sf || [])[i] === n ? "selected" : ""}>${esc(n)}</option>`).join("")}</select></label>`).join("")}
-    <label>9-Darter <select id="tt-res-nine"><option value="">–</option>${NINE.map(([k, t]) => `<option value="${k}" ${S.group.bonusResult?.nine === k ? "selected" : ""}>${t}</option>`).join("")}</select></label>
-  </div>
-  <button class="b" data-act="savebonusres">Auflösung speichern</button></details>`;
-
-  if (S.matches.length) h += adminTipCard();
-  if (S.matches.length) {
-    const rounds = [...new Set(S.matches.map((m) => m.round))];
-    h += `<div class="card"><h2>Partien, Quoten und Ergebnisse</h2>
-    <p class="mu">Quoten und Beginn werden beim Verlassen des Feldes gespeichert. Ein Klick auf ein Ergebnis trägt es ein und sperrt die Tipps.</p>
-    <div class="seg">${rounds.map((r) => `<button class="b sm ${S.adminRound === r ? "p" : ""}" data-act="around" data-r="${r}">${esc(roundOf(r).name)}</button>`).join("")}</div>`;
-    const r = S.adminRound ?? rounds.find((x) => S.matches.some((m) => m.round === x && m.r1 == null && ready(m))) ?? rounds[0];
-    S.adminRound = r;
-    h += `<div class="row"><label>Beginn für alle offenen Partien dieser Runde <input type="datetime-local" id="tt-allstart"></label><button class="b sm" data-act="allstart">Setzen</button></div>`;
-    for (const m of S.matches.filter((x) => x.round === r)) h += adminRow(m);
-    h += `</div>`;
-  }
-  return h;
+  <button class="b p" data-act="saverules">Speichern</button></div>` + setupCard(false);
+}
+function viewAdmin() {
+  const tabs = [["runden", "Runden"], ["zusatz", "Zusatzfragen"], ["spieler", "Mitspieler"], ["setup", "Einstellungen"]];
+  const v = S.adminView || "runden";
+  return `<div class="seg adm">${tabs.map(([k, t]) => `<button class="b sm ${v === k ? "p" : ""}" data-act="aview" data-v="${k}">${t}</button>`).join("")}</div>` +
+    ({ runden: adminRounds, zusatz: adminBonus, spieler: adminPlayers, setup: adminSettings }[v])();
 }
 
 function adminTipCard() {
   const ms = S.matches.filter((m) => ready(m)).sort((a, b) => a.round - b.round || (a.start ?? 0) - (b.start ?? 0) || a.no - b.no);
   const m = ms.find((x) => x.id === S.atMatch) || ms[0]; if (!m) return "";
   const { a, b } = scoresFor(m.first);
-  return `<details class="card"${S.atOpen ? " open" : ""}><summary><b>Tipp nachtragen</b></summary>
+  return `<details class="card"${S.atOpen ? " open" : ""}><summary><b>Tipp für einen Mitspieler nachtragen</b></summary>
   <p class="mu">Für Mitspieler, die einen Tipp vergessen haben, auch nach Spielbeginn. Nachgetragene Tipps sind für alle mit * markiert.</p>
   <div class="grid2"><label>Mitspieler <select id="tt-at-u">${S.players.map((p) => `<option value="${p.uid}" ${S.atUser === p.uid ? "selected" : ""}>${esc(p.name)}</option>`).join("")}</select></label>
   <label>Partie <select id="tt-at-m">${ms.map((x) => `<option value="${x.id}" ${x.id === m.id ? "selected" : ""}>${esc(roundOf(x.round).name)}: ${esc(x.p1)} – ${esc(x.p2)}</option>`).join("")}</select></label></div>
@@ -606,7 +625,10 @@ async function act(e) {
     else if (a === "oddsparse") {
       const rows = parsePairings($("#tt-odds").value);
       if (!rows.length) return toast("Keine Partien erkannt. Eine Partie pro Zeile, Spieler mit „-“ getrennt.");
-      S.oddsPreview = matchOdds(rows, S.matches); render();
+      const inRound = S.matches.filter((m) => m.round === S.adminRound);
+      S.oddsPreview = matchOdds(rows, inRound);
+      if (S.oddsPreview.miss.length) { const rest = matchOdds(S.oddsPreview.miss, S.matches); S.oddsPreview.hit.push(...rest.hit); S.oddsPreview.miss = rest.miss; }
+      render();
     }
     else if (a === "oddsdrop") { S.oddsPreview = null; render(); }
     else if (a === "oddsapply") {
@@ -639,8 +661,10 @@ async function act(e) {
     else if (a === "saverules") {
       const g = (id, d) => num($(id).value) ?? d;
       const R = { exact: g("#tt-r-exact", 0), exactCap: g("#tt-r-exactcap", null), fallback: g("#tt-r-fallback", 1), champ: g("#tt-r-champ", 0), sf: g("#tt-r-sf", 0), nine: g("#tt-r-nine", 0) };
-      await st.updateGroup(code, { rules: R, bonusLock: fromLocalInput($("#tt-block").value) }); toast("Regeln gespeichert.");
+      await st.updateGroup(code, { rules: R }); toast("Gespeichert.");
     }
+    else if (a === "saveblock") { await st.updateGroup(code, { bonusLock: fromLocalInput($("#tt-block").value) }); toast("Tippschluss gespeichert."); }
+    else if (a === "aview") { S.adminView = t.dataset.v; S.oddsPreview = null; render(); }
     else if (a === "savebonusodds") {
       const names = allPlayers();
       const c = parseBonusOdds($("#tt-bo-champ").value, names), f = parseBonusOdds($("#tt-bo-sf").value, names);
@@ -670,7 +694,7 @@ async function act(e) {
       delete S.ovTips[mid];
       toast(`Tipp ${s1}:${s2} für ${nameOf(u)} eingetragen.`);
     }
-    else if (a === "around") { S.adminRound = +t.dataset.r; render(); }
+    else if (a === "around") { S.adminRound = +t.dataset.r; S.oddsPreview = null; render(); }
     else if (a === "allstart") {
       const v = fromLocalInput($("#tt-allstart").value); if (!v) return toast("Wähl Datum und Uhrzeit.");
       const p = {}; S.matches.filter((m) => m.round === S.adminRound && !started(m)).forEach((m) => (p[m.id] = { start: v }));
