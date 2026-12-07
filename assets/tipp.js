@@ -14,7 +14,8 @@ const WM = [
   { r: 6, name: "Halbfinale", first: 6 },
   { r: 7, name: "Finale", first: 7 },
 ];
-const DEFAULT_RULES = { exact: 1, exactCap: null, fallback: 1.5, champ: 10, most180: 5, nine: 3, champCap: 50, most180Cap: 30 };
+const DEFAULT_RULES = { exact: 1, exactCap: null, fallback: 1.5, champ: 10, sf: 3, nine: 3 };
+const NINE = [["0", "Keiner"], ["1", "Genau einer"], ["2+", "Zwei oder mehr"]];
 
 /* ------------------------------------------------------------------ */
 /* Hilfen                                                              */
@@ -164,7 +165,7 @@ function buildBracket(pairs) {
 /* ------------------------------------------------------------------ */
 /* App                                                                 */
 /* ------------------------------------------------------------------ */
-const S = { store: null, code: null, group: null, matches: [], players: [], mine: {}, bonus: null, bonusAll: null, view: "tipp", filter: "open", openTips: {}, msg: "", preview: null, subs: [] };
+const S = { playersLoaded: false, ovTips: {}, ovRound: null, rangRound: 0, store: null, code: null, group: null, matches: [], players: [], mine: {}, bonus: null, bonusAll: null, view: "tipp", filter: "open", openTips: {}, msg: "", preview: null, subs: [] };
 const root = () => $("#tt-view");
 const isAdmin = () => S.group && S.store && S.group.admin === S.store.uid;
 const me = () => S.players.find((p) => p.uid === S.store.uid);
@@ -195,7 +196,8 @@ async function openGroup(code, push = true) {
   if (push) { const u = new URL(location.href); u.searchParams.set("g", code); history.replaceState(null, "", u); }
   S.subs.push(S.store.watchGroup(code, (x) => { S.group = x; loadBonusAll(); render(); }));
   S.subs.push(S.store.watchMatches(code, (l) => { S.matches = l.sort((a, b) => a.round - b.round || a.no - b.no); render(); }));
-  S.subs.push(S.store.watchPlayers(code, (l) => { S.players = l; render(); }));
+  S.playersLoaded = false;
+  S.subs.push(S.store.watchPlayers(code, (l) => { S.players = l; S.playersLoaded = true; render(); }));
   S.mine = await S.store.getMine(code).catch(() => ({}));
   S.bonus = await S.store.getBonus(code).catch(() => null);
   render();
@@ -222,12 +224,13 @@ function render() {
   if (S.store && S.store.kind === "local") h += `<p class="mu">Testmodus: Daten liegen nur in diesem Browser.</p>`;
   if (!S.store.uid) h += viewLogin();
   else if (!S.code) h += viewStart();
+  else if (!S.playersLoaded || !S.group) h += `<p class="mu">Lädt …</p>`;
   else if (!me()) h += viewJoin();
   else {
-    const tabs = [["tipp", "Tippen"], ["rang", "Rangliste"], ["bonus", "Zusatzfragen"], ["regeln", "Regeln"]];
+    const tabs = [["tipp", "Tippen"], ["ov", "Übersicht"], ["rang", "Rangliste"], ["bonus", "Zusatzfragen"], ["regeln", "Regeln"]];
     if (isAdmin()) tabs.push(["admin", "Spielleiter"]);
     h += `<nav class="tt-nav">${tabs.map(([k, t]) => `<button data-act="view" data-v="${k}" class="${S.view === k ? "on" : ""}">${t}</button>`).join("")}</nav>`;
-    h += ({ tipp: viewTipp, rang: viewRang, bonus: viewBonus, regeln: viewRegeln, admin: viewAdmin }[S.view] || viewTipp)();
+    h += ({ tipp: viewTipp, ov: viewOverview, rang: viewRang, bonus: viewBonus, regeln: viewRegeln, admin: viewAdmin }[S.view] || viewTipp)();
   }
   v.innerHTML = h;
   for (const [id, val] of Object.entries(kept)) { const el = document.getElementById(id); if (el && !el.value) el.value = val; }
@@ -318,72 +321,95 @@ function viewTipp() {
   return h;
 }
 
-function standings() {
+function standings(round = 0) {
   const R = rules();
   const tab = S.players.map((p) => ({ uid: p.uid, name: p.name, pts: 0, win: 0, exact: 0, tips: 0, bonus: 0 }));
   const by = Object.fromEntries(tab.map((x) => [x.uid, x]));
   for (const m of S.matches) {
-    if (m.r1 == null || !m.tips) continue;
+    if (m.r1 == null || !m.tips || (round && m.round !== round)) continue;
     for (const [u, t] of Object.entries(m.tips)) {
       const x = by[u]; if (!x) continue;
       const p = points(m, t, R); x.tips++;
       if (p && p.win) { x.pts += p.pts; x.win++; if (p.exact) x.exact++; }
     }
   }
-  const br = S.group?.bonusResult;
-  if (br && S.bonusAll) for (const b of S.bonusAll) {
-    const x = by[b.uid]; if (!x) continue;
-    if (br.champ && b.champ === br.champ) x.bonus += bonusPts("champ", b.champ);
-    if (br.most180 && b.most180 === br.most180) x.bonus += bonusPts("most180", b.most180);
-    if (br.nine != null && b.nine === br.nine) x.bonus += R.nine;
-  }
+  if (!round && S.group?.bonusResult && S.bonusAll) for (const b of S.bonusAll) { const x = by[b.uid]; if (x) x.bonus += bonusScore(b); }
   tab.forEach((x) => (x.pts += x.bonus));
   return tab.sort((a, b) => b.pts - a.pts || b.exact - a.exact || a.name.localeCompare(b.name));
 }
-
 function viewRang() {
-  const t = standings();
+  const rounds = [...new Set(S.matches.filter((m) => m.r1 != null).map((m) => m.round))].sort((a, b) => a - b);
+  const r = rounds.includes(S.rangRound) ? S.rangRound : 0;
+  const t = standings(r);
   let rank = 0, prev = null;
-  const rows = t.map((x, i) => { if (x.pts !== prev) { rank = i + 1; prev = x.pts; } return `<tr class="${x.uid === S.store.uid ? "q" : ""}"><td>${rank}.</td><td class="l">${esc(x.name)}</td><td><b>${fmtPts(x.pts)}</b></td><td>${x.win}</td><td>${x.exact}</td><td>${x.bonus ? fmtPts(x.bonus) : "–"}</td></tr>`; }).join("");
-  return `<div class="card"><h2>Rangliste</h2><div class="sc"><table><thead><tr><th>#</th><th class="l">Name</th><th>Punkte</th><th>Sieger richtig</th><th>Exakt</th><th>Zusatz</th></tr></thead><tbody>${rows}</tbody></table></div>
-  <p class="mu">Gleichstand: mehr exakte Ergebnisse liegt vorne.</p></div>`;
+  const rows = t.map((x, i) => { if (x.pts !== prev) { rank = i + 1; prev = x.pts; } return `<tr class="${x.uid === S.store.uid ? "q" : ""}"><td>${rank}.</td><td class="l">${esc(x.name)}</td><td><b>${fmtPts(x.pts)}</b></td><td>${x.win}</td><td>${x.exact}</td>${r ? "" : `<td>${x.bonus ? fmtPts(x.bonus) : "–"}</td>`}</tr>`; }).join("");
+  return `<div class="card"><h2>Rangliste</h2>
+  <div class="seg"><button class="b sm ${r ? "" : "p"}" data-act="rround" data-r="0">Gesamt</button>${rounds.map((x) => `<button class="b sm ${r === x ? "p" : ""}" data-act="rround" data-r="${x}">${esc(roundOf(x).name)}</button>`).join("")}</div>
+  <div class="sc"><table><thead><tr><th>#</th><th class="l">Name</th><th>Punkte</th><th>Sieger richtig</th><th>Exakt</th>${r ? "" : "<th>Zusatz</th>"}</tr></thead><tbody>${rows}</tbody></table></div>
+  <p class="mu">${r ? `Nur Partien der ${esc(roundOf(r).name)}, ohne Zusatzfragen.` : "Gleichstand: mehr exakte Ergebnisse liegt vorne."}</p></div>`;
+}
+
+/* Tippübersicht: alle Mitspieler × begonnene Partien einer Runde */
+function viewOverview() {
+  const rounds = [...new Set(S.matches.filter((m) => ready(m) && started(m)).map((m) => m.round))].sort((a, b) => a - b);
+  if (!rounds.length) return `<div class="card"><h2>Tippübersicht</h2><p class="mu">Sobald die erste Partie begonnen hat, siehst du hier alle Tipps.</p></div>`;
+  const r = rounds.includes(S.ovRound) ? S.ovRound : rounds[rounds.length - 1];
+  const ms = S.matches.filter((m) => m.round === r && ready(m) && started(m)).sort((a, b) => (a.start ?? 0) - (b.start ?? 0) || a.no - b.no);
+  const need = ms.filter((m) => !m.tips && !S.ovTips[m.id]);
+  if (need.length && !S.ovLoading) { S.ovLoading = true; Promise.all(need.map((m) => S.store.listTips(S.code, m.id).then((t) => (S.ovTips[m.id] = t)).catch(() => (S.ovTips[m.id] = {})))).then(() => { S.ovLoading = false; render(); }); }
+  const R = rules(), short = (n) => (n || "").split(" ").pop().slice(0, 9);
+  const tot = Object.fromEntries(S.players.map((p) => [p.uid, 0]));
+  const head = ms.map((m) => `<th title="${esc(m.p1)} – ${esc(m.p2)}">${esc(short(m.p1))}<br>${esc(short(m.p2))}<br><span class="tn">${m.r1 != null ? `${m.r1}:${m.r2}` : "läuft"}</span></th>`).join("");
+  const rows = [...S.players].sort((a, b) => a.name.localeCompare(b.name)).map((p) => `<tr class="${p.uid === S.store.uid ? "q" : ""}"><td class="l">${esc(p.name)}</td>${ms.map((m) => {
+    const tips = m.tips || S.ovTips[m.id] || {}, t = tips[p.uid];
+    if (!t) return `<td class="mu">–</td>`;
+    const pp = m.r1 != null ? points(m, t, R) : null; if (pp) tot[p.uid] += pp.pts;
+    const cls = !pp ? "" : pp.exact ? "ex" : pp.win ? "ok" : "no";
+    const adm = m.byAdmin && m.byAdmin[p.uid] ? "*" : "";
+    return `<td class="ov ${cls}"><b class="tn">${t.join(":")}${adm}</b>${pp && pp.pts ? `<br><small>+${fmtPts(pp.pts)}</small>` : ""}</td>`;
+  }).join("")}<td><b>${fmtPts(tot[p.uid])}</b></td></tr>`).join("");
+  return `<div class="card"><h2>Tippübersicht</h2>
+  <div class="seg">${rounds.map((x) => `<button class="b sm ${r === x ? "p" : ""}" data-act="ovround" data-r="${x}">${esc(roundOf(x).name)}</button>`).join("")}</div>
+  <div class="sc"><table class="ovt"><thead><tr><th class="l">Name</th>${head}<th>Pkt</th></tr></thead><tbody>${rows}</tbody></table></div>
+  <p class="mu">Grün: exakt · Hellgrün: Sieger richtig · Rot: falsch. * = vom Spielleiter nachgetragen. Tipps erscheinen erst ab Spielbeginn.</p></div>`;
 }
 
 /* Punkte für Weltmeister / meiste 180er: Quote, gedeckelt; ohne Quote fester Wert */
-function bonusOdd(kind, name) { return (S.group?.bonusOdds?.[kind] || {})[name] ?? null; }
-function bonusPts(kind, name) {
-  const R = rules(), o = bonusOdd(kind, name);
-  if (o == null) return R[kind];
-  return Math.min(o, kind === "champ" ? R.champCap : R.most180Cap);
+function bonusOdd(kind, key) { return (S.group?.bonusOdds?.[kind] || {})[key] ?? null; }
+function bonusPts(kind, key) { const o = bonusOdd(kind, key); return o != null ? o : rules()[kind]; }
+function bonusScore(b) {
+  const br = S.group?.bonusResult || {}; let p = 0;
+  if (br.champ && b.champ === br.champ) p += bonusPts("champ", b.champ);
+  if (Array.isArray(br.sf) && Array.isArray(b.sf)) for (const n of new Set(b.sf)) if (n && br.sf.includes(n)) p += bonusPts("sf", n);
+  if (br.nine != null && b.nine === br.nine) p += bonusPts("nine", b.nine);
+  return p;
 }
-
 function allPlayers() {
   const s = new Set();
   S.matches.filter((m) => m.round === 1).forEach((m) => { if (m.p1) s.add(m.p1); if (m.p2) s.add(m.p2); });
   if (!s.size) S.matches.forEach((m) => { if (m.p1) s.add(m.p1); if (m.p2) s.add(m.p2); });
   return [...s].sort((a, b) => a.localeCompare(b));
 }
-
+function playerSelect(id, val, kind, locked) {
+  const list = [...allPlayers()].sort((a, b) => (bonusOdd(kind, a) ?? 9e9) - (bonusOdd(kind, b) ?? 9e9) || a.localeCompare(b));
+  return `<select id="${id}" ${locked ? "disabled" : ""}><option value="">– wählen –</option>${list.map((n) => `<option value="${esc(n)}" ${n === val ? "selected" : ""}>${esc(n)} · ${fmtPts(bonusPts(kind, n))} Pkt</option>`).join("")}</select>`;
+}
 function viewBonus() {
-  const R = rules(), b = S.bonus || {}, locked = bonusLocked(), names = allPlayers();
-  const sel = (id, val, kind) => {
-    const list = [...names].sort((a, b) => (bonusOdd(kind, a) ?? 9e9) - (bonusOdd(kind, b) ?? 9e9) || a.localeCompare(b));
-    return `<select id="${id}" ${locked ? "disabled" : ""}><option value="">– wählen –</option>${list.map((n) => { const o = bonusOdd(kind, n); return `<option value="${esc(n)}" ${n === val ? "selected" : ""}>${esc(n)}${o != null ? ` · ${fmtOdd(o)} → ${fmtPts(bonusPts(kind, n))} Pkt` : ""}</option>`; }).join("")}</select>`;
-  };
+  const b = S.bonus || {}, locked = bonusLocked(), sf = Array.isArray(b.sf) ? b.sf : [];
   let h = `<div class="card"><h2>Zusatzfragen</h2>
-  <p class="mu">${locked ? "Die Zusatzfragen sind gesperrt." : S.group.bonusLock ? `Tippbar bis ${fmtWhen(S.group.bonusLock)}.` : "Tippbar bis zum Start des Turniers."}</p>
-  <div class="bq"><label>Wer wird Weltmeister? <span class="mu">${S.group.bonusOdds?.champ ? `Punkte = Quote, höchstens ${fmtPts(R.champCap)}` : `${fmtPts(R.champ)} Pkt`}</span></label>${sel("tt-champ", b.champ, "champ")}</div>
-  <div class="bq"><label>Wer wirft die meisten 180er? <span class="mu">${S.group.bonusOdds?.most180 ? `Punkte = Quote, höchstens ${fmtPts(R.most180Cap)}` : `${fmtPts(R.most180)} Pkt`}</span></label>${sel("tt-180", b.most180, "most180")}</div>
-  <div class="bq"><label>Gibt es einen 9-Darter? <span class="mu">${fmtPts(R.nine)} Pkt</span></label>
-    <select id="tt-nine" ${locked ? "disabled" : ""}><option value="">– wählen –</option><option value="1" ${b.nine === true ? "selected" : ""}>Ja</option><option value="0" ${b.nine === false ? "selected" : ""}>Nein</option></select></div>
+  <p class="mu">${locked ? "Die Zusatzfragen sind gesperrt." : S.group.bonusLock ? `Tippbar bis ${fmtWhen(S.group.bonusLock)}.` : "Tippbar bis zum Start des Turniers."} Punkte = Quote der gewählten Antwort.</p>
+  <div class="bq"><label>Wer wird Weltmeister?</label>${playerSelect("tt-champ", b.champ, "champ", locked)}</div>
+  <div class="bq"><label>Welche 4 Spieler erreichen das Halbfinale? <span class="mu">Punkte für jeden Treffer</span></label>
+    ${[0, 1, 2, 3].map((i) => playerSelect("tt-sf" + i, sf[i], "sf", locked)).join("")}</div>
+  <div class="bq"><label>Wie viele 9-Darter gibt es bei der WM?</label>
+    <select id="tt-nine" ${locked ? "disabled" : ""}><option value="">– wählen –</option>${NINE.map(([k, t]) => `<option value="${k}" ${b.nine === k ? "selected" : ""}>${t} · ${fmtPts(bonusPts("nine", k))} Pkt</option>`).join("")}</select></div>
   ${locked ? "" : `<button class="b p" data-act="savebonus">Speichern</button>`}</div>`;
   if (locked && S.bonusAll) {
-    const br = S.group.bonusResult || {};
-    h += `<div class="card"><h2>Alle Antworten</h2><div class="sc"><table><thead><tr><th class="l">Name</th><th class="l">Weltmeister</th><th class="l">Meiste 180er</th><th>9-Darter</th></tr></thead><tbody>${S.bonusAll.map((x) => `<tr><td class="l">${esc(nameOf(x.uid))}</td><td class="l ${br.champ && x.champ === br.champ ? "ac" : ""}">${esc(x.champ || "–")}</td><td class="l ${br.most180 && x.most180 === br.most180 ? "ac" : ""}">${esc(x.most180 || "–")}</td><td>${x.nine == null ? "–" : x.nine ? "Ja" : "Nein"}</td></tr>`).join("")}</tbody></table></div></div>`;
+    const br = S.group.bonusResult || {}, nn = (k) => (NINE.find((x) => x[0] === k) || [0, "–"])[1];
+    h += `<div class="card"><h2>Alle Antworten</h2><div class="sc"><table><thead><tr><th class="l">Name</th><th class="l">Weltmeister</th><th class="l">Halbfinale</th><th>9-Darter</th><th>Pkt</th></tr></thead><tbody>${S.bonusAll.map((x) => `<tr><td class="l">${esc(nameOf(x.uid))}</td><td class="l ${br.champ && x.champ === br.champ ? "ac" : ""}">${esc(x.champ || "–")}</td><td class="l">${(x.sf || []).map((n) => `<span class="${Array.isArray(br.sf) && br.sf.includes(n) ? "ac" : ""}">${esc(n)}</span>`).join(", ") || "–"}</td><td class="${br.nine != null && x.nine === br.nine ? "ac" : ""}">${esc(nn(x.nine))}</td><td>${fmtPts(bonusScore(x))}</td></tr>`).join("")}</tbody></table></div></div>`;
   }
   return h;
 }
-
 function viewRegeln() {
   const R = rules();
   return `<div class="card"><h2>So gibt es Punkte</h2>
@@ -395,13 +421,15 @@ function viewRegeln() {
     <li>Fehlt bei einer Partie die Quote, zählt ein richtiger Sieger ${fmtPts(R.fallback)} Pkt, ein exaktes Ergebnis ${fmtPts(R.fallback + R.exact)} Pkt.</li>
     <li>Es zählt die Quote, die bei Spielbeginn eingetragen ist.</li>
     <li>Tippen geht bis zum Spielbeginn. Danach sind die Tipps gesperrt, und erst dann siehst du die Tipps der anderen.</li>
-    <li><b>Zusatzfragen:</b> Beim Weltmeister und bei den meisten 180ern gibt es die Quote des getippten Spielers als Punkte, höchstens ${fmtPts(R.champCap)} beziehungsweise ${fmtPts(R.most180Cap)}. Ohne Quote gibt es ${fmtPts(R.champ)} beziehungsweise ${fmtPts(R.most180)} Pkt. 9-Darter ja/nein: ${fmtPts(R.nine)} Pkt.</li>
+    <li><b>Zusatzfragen:</b> Weltmeister, die 4 Halbfinalisten und die Anzahl 9-Darter. Für jede richtige Antwort gibt es ihre Quote als Punkte, beim Halbfinale für jeden richtigen Spieler. Die Quoten stehen direkt bei der Auswahl.</li>
+    <li>Der Spielleiter kann vergessene Tipps nachtragen. Sie sind in der Übersicht mit * markiert.</li>
     <li>Gleichstand in der Rangliste: mehr exakte Ergebnisse liegt vorne.</li>
   </ul></div>
   <div class="card"><h2>Einladen</h2><p class="mu">Schick diesen Link an deine Freunde:</p>
   <div class="row"><input readonly id="tt-link" value="${esc(inviteLink())}" style="flex:1"><button class="b" data-act="copy">Kopieren</button></div>
   <p class="mu">Code: <b class="tn">${esc(S.code)}</b></p></div>
-  <p class="mu ctr"><button class="b sm" data-act="signout">Abmelden</button></p>`;
+  <p class="mu ctr">Angemeldet als ${esc(S.store.email || S.store.userName || "?")} · Spielname ${esc(me()?.name || "–")}</p>
+  <p class="mu ctr">${isAdmin() ? "" : `<button class="b sm warn" data-act="leave">Tipprunde verlassen</button> `}<button class="b sm" data-act="signout">Abmelden</button></p>`;
 }
 
 function inviteLink() { const u = new URL(location.href); u.search = "?g=" + S.code; u.hash = ""; return u.toString(); }
@@ -450,27 +478,27 @@ function viewAdmin() {
     <label>Ergebnisquote höchstens (leer = ohne Grenze) <input class="n" id="tt-r-exactcap" value="${R.exactCap ?? ""}"></label>
     <label>Bonus exakt ohne Quote <input class="n" id="tt-r-exact" value="${R.exact}"></label>
     <label>Punkte ohne Quote <input class="n" id="tt-r-fallback" value="${R.fallback}"></label>
-    <label>Weltmeister <input class="n" id="tt-r-champ" value="${R.champ}"></label>
-    <label>Meiste 180er <input class="n" id="tt-r-most180" value="${R.most180}"></label>
-    <label>9-Darter <input class="n" id="tt-r-nine" value="${R.nine}"></label>
-    <label>Weltmeister höchstens <input class="n" id="tt-r-champcap" value="${R.champCap}"></label>
-    <label>Meiste 180er höchstens <input class="n" id="tt-r-180cap" value="${R.most180Cap}"></label>
+    <label>Weltmeister ohne Quote <input class="n" id="tt-r-champ" value="${R.champ}"></label>
+    <label>Halbfinalist ohne Quote <input class="n" id="tt-r-sf" value="${R.sf ?? 3}"></label>
+    <label>9-Darter ohne Quote <input class="n" id="tt-r-nine" value="${R.nine}"></label>
     <label>Zusatzfragen tippbar bis <input type="datetime-local" id="tt-block" value="${toLocalInput(S.group.bonusLock)}"></label>
   </div>
   <button class="b p" data-act="saverules">Regeln speichern</button>
   <h3 class="sub">Quoten für die Zusatzfragen</h3>
-  <p class="mu">Ein Spieler pro Zeile mit Quote, zum Beispiel <code>Luke Littler 2,20</code>. Namen werden den Spielern der Auslosung zugeordnet.</p>
+  <p class="mu">Ein Spieler pro Zeile mit Quote, zum Beispiel <code>Luke Littler 2,3</code>.</p>
   <div class="grid2"><label style="flex-direction:column;align-items:stretch">Weltmeister<textarea id="tt-bo-champ" rows="6">${esc(oddsText("champ"))}</textarea></label>
-  <label style="flex-direction:column;align-items:stretch">Meiste 180er<textarea id="tt-bo-180" rows="6">${esc(oddsText("most180"))}</textarea></label></div>
+  <label style="flex-direction:column;align-items:stretch">Halbfinale<textarea id="tt-bo-sf" rows="6">${esc(oddsText("sf"))}</textarea></label></div>
+  <div class="grid2">${NINE.map(([k, t]) => `<label>9-Darter: ${t} <input class="n" id="tt-bo-n${k.replace("+", "p")}" value="${bonusOdd("nine", k) ?? ""}"></label>`).join("")}</div>
   <button class="b" data-act="savebonusodds">Quoten speichern</button>
   <h3 class="sub">Auflösung der Zusatzfragen</h3>
   <div class="grid2">
     <label>Weltmeister <select id="tt-res-champ"><option value="">–</option>${allPlayers().map((n) => `<option ${S.group.bonusResult?.champ === n ? "selected" : ""}>${esc(n)}</option>`).join("")}</select></label>
-    <label>Meiste 180er <select id="tt-res-180"><option value="">–</option>${allPlayers().map((n) => `<option ${S.group.bonusResult?.most180 === n ? "selected" : ""}>${esc(n)}</option>`).join("")}</select></label>
-    <label>9-Darter <select id="tt-res-nine"><option value="">–</option><option value="1" ${S.group.bonusResult?.nine === true ? "selected" : ""}>Ja</option><option value="0" ${S.group.bonusResult?.nine === false ? "selected" : ""}>Nein</option></select></label>
+    ${[0, 1, 2, 3].map((i) => `<label>Halbfinalist ${i + 1} <select id="tt-res-sf${i}"><option value="">–</option>${allPlayers().map((n) => `<option ${(S.group.bonusResult?.sf || [])[i] === n ? "selected" : ""}>${esc(n)}</option>`).join("")}</select></label>`).join("")}
+    <label>9-Darter <select id="tt-res-nine"><option value="">–</option>${NINE.map(([k, t]) => `<option value="${k}" ${S.group.bonusResult?.nine === k ? "selected" : ""}>${t}</option>`).join("")}</select></label>
   </div>
   <button class="b" data-act="savebonusres">Auflösung speichern</button></details>`;
 
+  if (S.matches.length) h += adminTipCard();
   if (S.matches.length) {
     const rounds = [...new Set(S.matches.map((m) => m.round))];
     h += `<div class="card"><h2>Partien, Quoten und Ergebnisse</h2>
@@ -485,6 +513,16 @@ function viewAdmin() {
   return h;
 }
 
+function adminTipCard() {
+  const ms = S.matches.filter((m) => ready(m)).sort((a, b) => a.round - b.round || (a.start ?? 0) - (b.start ?? 0) || a.no - b.no);
+  const m = ms.find((x) => x.id === S.atMatch) || ms[0]; if (!m) return "";
+  const { a, b } = scoresFor(m.first);
+  return `<details class="card"${S.atOpen ? " open" : ""}><summary><b>Tipp nachtragen</b></summary>
+  <p class="mu">Für Mitspieler, die einen Tipp vergessen haben, auch nach Spielbeginn. Nachgetragene Tipps sind für alle mit * markiert.</p>
+  <div class="grid2"><label>Mitspieler <select id="tt-at-u">${S.players.map((p) => `<option value="${p.uid}" ${S.atUser === p.uid ? "selected" : ""}>${esc(p.name)}</option>`).join("")}</select></label>
+  <label>Partie <select id="tt-at-m">${ms.map((x) => `<option value="${x.id}" ${x.id === m.id ? "selected" : ""}>${esc(roundOf(x.round).name)}: ${esc(x.p1)} – ${esc(x.p2)}</option>`).join("")}</select></label></div>
+  <div class="sbs res">${[...a, ...b].map(([x, y]) => `<button class="sb" data-act="admintip" data-s="${x}:${y}">${x}:${y}</button>`).join("")}</div></details>`;
+}
 function oddsText(kind) {
   const o = S.group?.bonusOdds?.[kind] || {};
   return Object.entries(o).sort((a, b) => a[1] - b[1]).map(([n, q]) => `${n} ${fmtOdd(q)}`).join("\n");
@@ -558,8 +596,9 @@ async function act(e) {
       S.openTips[id] = await st.listTips(code, id); render();
     }
     else if (a === "savebonus") {
-      const nine = $("#tt-nine").value;
-      S.bonus = { champ: $("#tt-champ").value || null, most180: $("#tt-180").value || null, nine: nine === "" ? null : nine === "1" };
+      const sf = [0, 1, 2, 3].map((i) => $("#tt-sf" + i).value).filter(Boolean);
+      if (new Set(sf).size !== sf.length) return toast("Jeden Halbfinalisten nur einmal wählen.");
+      S.bonus = { champ: $("#tt-champ").value || null, sf, nine: $("#tt-nine").value || null };
       await st.setBonus(code, S.bonus); toast("Gespeichert.");
     }
     else if (a === "copy") { const i = $("#tt-link"); i.select(); await navigator.clipboard.writeText(i.value).catch(() => document.execCommand("copy")); toast("Link kopiert."); }
@@ -599,20 +638,37 @@ async function act(e) {
     }
     else if (a === "saverules") {
       const g = (id, d) => num($(id).value) ?? d;
-      const R = { exact: g("#tt-r-exact", 0), exactCap: g("#tt-r-exactcap", null), fallback: g("#tt-r-fallback", 1), champ: g("#tt-r-champ", 0), most180: g("#tt-r-most180", 0), nine: g("#tt-r-nine", 0), champCap: g("#tt-r-champcap", 50), most180Cap: g("#tt-r-180cap", 30) };
+      const R = { exact: g("#tt-r-exact", 0), exactCap: g("#tt-r-exactcap", null), fallback: g("#tt-r-fallback", 1), champ: g("#tt-r-champ", 0), sf: g("#tt-r-sf", 0), nine: g("#tt-r-nine", 0) };
       await st.updateGroup(code, { rules: R, bonusLock: fromLocalInput($("#tt-block").value) }); toast("Regeln gespeichert.");
     }
     else if (a === "savebonusodds") {
       const names = allPlayers();
-      const c = parseBonusOdds($("#tt-bo-champ").value, names), f = parseBonusOdds($("#tt-bo-180").value, names);
-      await st.updateGroup(code, { bonusOdds: { champ: c.out, most180: f.out } });
+      const c = parseBonusOdds($("#tt-bo-champ").value, names), f = parseBonusOdds($("#tt-bo-sf").value, names);
+      const nine = {}; for (const [k] of NINE) { const v = num($("#tt-bo-n" + k.replace("+", "p")).value); if (v) nine[k] = v; }
+      await st.updateGroup(code, { bonusOdds: { champ: c.out, sf: f.out, nine } });
       const miss = [...c.miss, ...f.miss];
       toast(`${Object.keys(c.out).length + Object.keys(f.out).length} Quoten gespeichert.${miss.length ? " Nicht gefunden: " + miss.join(", ") : ""}`);
     }
     else if (a === "savebonusres") {
-      const n = $("#tt-res-nine").value;
-      await st.updateGroup(code, { bonusResult: { champ: $("#tt-res-champ").value || null, most180: $("#tt-res-180").value || null, nine: n === "" ? null : n === "1" } });
+      await st.updateGroup(code, { bonusResult: { champ: $("#tt-res-champ").value || null, sf: [0, 1, 2, 3].map((i) => $("#tt-res-sf" + i).value).filter(Boolean), nine: $("#tt-res-nine").value || null } });
       toast("Auflösung gespeichert.");
+    }
+    else if (a === "rround") { S.rangRound = +t.dataset.r; render(); }
+    else if (a === "ovround") { S.ovRound = +t.dataset.r; render(); }
+    else if (a === "leave") {
+      if (!confirmInline(t, "Wirklich verlassen?")) return;
+      await st.removePlayer(code, st.uid); localStorage.removeItem("l26-tipp-code"); location.href = location.pathname; return;
+    }
+    else if (a === "admintip") {
+      const u = $("#tt-at-u").value, mid = $("#tt-at-m").value, m = S.matches.find((x) => x.id === mid);
+      const [s1, s2] = t.dataset.s.split(":").map(Number);
+      S.atUser = u; S.atMatch = mid; S.atOpen = true;
+      await st.setTipFor(code, mid, u, s1, s2);
+      const patch = { byAdmin: { ...(m.byAdmin || {}), [u]: true } };
+      if (m.tips) patch.tips = { ...m.tips, [u]: [s1, s2] };
+      await st.updateMatches(code, { [mid]: patch });
+      delete S.ovTips[mid];
+      toast(`Tipp ${s1}:${s2} für ${nameOf(u)} eingetragen.`);
     }
     else if (a === "around") { S.adminRound = +t.dataset.r; render(); }
     else if (a === "allstart") {

@@ -44,6 +44,7 @@ async function fireStore(cfg) {
     kind: "firestore",
     uid,
     userName: user ? user.displayName || "" : "",
+    email: user ? user.email || "" : "",
     async signIn() {
       const p = new auth.GoogleAuthProvider();
       p.setCustomParameters({ prompt: "select_account" });
@@ -111,6 +112,9 @@ async function fireStore(cfg) {
     async setTip(code, mid, s1, s2) {
       await fs.setDoc(d("tg", code, "m", mid, "t", uid), { uid, s1, s2, t: fs.serverTimestamp() });
       await fs.setDoc(d("tg", code, "my", uid), { tips: { [mid]: [s1, s2] } }, { merge: true });
+    },
+    async setTipFor(code, mid, u, s1, s2) {
+      await fs.setDoc(d("tg", code, "m", mid, "t", u), { uid: u, s1, s2, by: "admin", t: fs.serverTimestamp() });
     },
     async listTips(code, mid) {
       const q = await fs.getDocs(c("tg", code, "m", mid, "t"));
@@ -189,6 +193,7 @@ function localStore() {
       upd(code, (y) => { (y.t[mid] = y.t[mid] || {})[uid] = [s1, s2]; });
     },
     async listTips(code, mid) { const x = g(code); return { ...(x.t[mid] || {}) }; },
+    async setTipFor(code, mid, u, s1, s2) { upd(code, (y) => { (y.t[mid] = y.t[mid] || {})[u] = [s1, s2]; }); },
     async getBonus(code) { const x = g(code); return x.b[uid] || null; },
     async setBonus(code, data) { upd(code, (x) => { x.b[uid] = { ...data, uid }; }); },
     async listBonus(code) { const x = g(code); return Object.values(x.b); },

@@ -42,3 +42,10 @@
 .tt .am.done{opacity:.75}
 .tt .amh{display:flex;gap:8px;flex-wrap:wrap;align-items:baseline;color:var(--ink)}
 .tt code{background:var(--bg);padding:1px 5px;border-radius:5px}
+
+.tt .ovt th{font:600 12px/1.25 var(--body);white-space:nowrap;padding:6px 6px}
+.tt .ovt td.ov{padding:6px;border-radius:6px}
+.tt .ovt td.ov.ex{background:rgba(70,200,120,.35)}
+.tt .ovt td.ov.ok{background:rgba(70,200,120,.15)}
+.tt .ovt td.ov.no{background:rgba(255,90,90,.15)}
+.tt .ovt td.ov small{opacity:.75}
