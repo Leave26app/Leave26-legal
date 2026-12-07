@@ -73,6 +73,8 @@ The website **leave26app.github.io/Leave26-legal** is hosted on **GitHub Pages**
 
 To play, you sign in with your **Google account**, using the same Firebase account as in the app. Google provides us with the data listed in section 3.1 (user ID, email address, name, profile picture address). Other players see none of this, only the name you enter in the round yourself. Other players in your round see your predictions only once the match has started, and your bonus answers only after their deadline. Your name and points appear in your round's leaderboard. Anyone without the round's code or link sees none of this.
 
+In your browser's storage (localStorage) the prediction game only remembers the code of your round. If you install the prediction game as a web app on your home screen, no additional data is collected.
+
 The prediction game is free. There are no stakes and no prizes on the site. Odds are only used for scoring.
 
 ---
@@ -124,7 +126,7 @@ You can delete your account at any time:
 
 When you delete your account, your Leave26 account and all associated app data in the cloud are deleted, including your player name, public profile and friendships, and the local copy on the device is removed. Residual copies in the service provider's technical backups are deleted according to Google's retention periods.
 
-**Prediction game:** We delete prediction rounds no later than six months after the tournament ends. The organiser can remove players earlier. If you want your name and predictions deleted sooner, email **leave26@gmail.com** with the round's code and your name.
+**Prediction game:** We delete prediction rounds no later than six months after the tournament ends. The organiser can remove players earlier, and you can leave the round yourself at any time. If you want your name and predictions deleted sooner, email **leave26@gmail.com** with the round's code and your name.
 
 If you only sign out, your data remains in your account and is restored when you sign in again.
 

@@ -1,0 +1,17 @@
+{
+  "id": "/Leave26-legal/tippspiel/",
+  "name": "Leave26 Tippspiel",
+  "short_name": "Tippspiel",
+  "description": "Darts-WM tippen mit Freunden",
+  "lang": "de",
+  "start_url": "/Leave26-legal/tippspiel/",
+  "scope": "/Leave26-legal/tippspiel/",
+  "display": "standalone",
+  "background_color": "#070B1A",
+  "theme_color": "#070B1A",
+  "icons": [
+    { "src": "img/tipp-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "img/tipp-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "img/tipp-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

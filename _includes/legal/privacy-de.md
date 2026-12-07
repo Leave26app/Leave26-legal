@@ -65,6 +65,8 @@ Die Webseite **leave26app.github.io/Leave26-legal** wird über **GitHub Pages** 
 
 Zum Mitspielen meldest du dich mit deinem **Google-Konto** an, über dasselbe Firebase-Konto wie in der App. Dabei erhalten wir von Google die Angaben aus Abschnitt 3.1 (Benutzer-ID, E-Mail-Adresse, Name, Adresse des Profilbilds). Die anderen Mitspieler sehen davon nichts, nur den Namen, den du in der Tipprunde selbst eingibst. Deine Tipps sehen die anderen Mitspieler deiner Tipprunde erst ab Spielbeginn, deine Antworten auf die Zusatzfragen ab deren Tippschluss. Name und Punkte erscheinen in der Rangliste deiner Tipprunde. Wer den Code oder Link der Tipprunde nicht hat, sieht nichts davon.
 
+Im Speicher deines Browsers (localStorage) merkt sich das Tippspiel nur den Code deiner Tipprunde. Installierst du das Tippspiel als Web-App auf dem Startbildschirm, werden dabei keine zusätzlichen Daten erhoben.
+
 Das Tippspiel ist kostenlos. Es gibt keinen Geldeinsatz und keine Preise über die Seite. Quoten dienen nur der Punktewertung.
 
 ## 4. Zwecke und Rechtsgrundlage
@@ -108,7 +110,7 @@ Du kannst dein Konto jederzeit löschen:
 
 Wenn du dein Konto löschst, werden dein Leave26-Konto und alle zugehörigen App-Daten in der Cloud gelöscht, einschliesslich Spielername, öffentlichem Profil und Freundschaften, und die lokale Kopie auf dem Gerät entfernt. Reste in technischen Backups des Dienstleisters werden nach den Aufbewahrungsfristen von Google gelöscht.
 
-**Tippspiel:** Tipprunden löschen wir spätestens sechs Monate nach Ende des Turniers. Der Spielleiter kann Mitspieler vorher entfernen. Möchtest du, dass dein Name und deine Tipps früher gelöscht werden, schreib an **leave26@gmail.com** und nenne den Code der Tipprunde und deinen Namen.
+**Tippspiel:** Tipprunden löschen wir spätestens sechs Monate nach Ende des Turniers. Der Spielleiter kann Mitspieler vorher entfernen, und du kannst die Tipprunde jederzeit selbst verlassen. Möchtest du, dass dein Name und deine Tipps früher gelöscht werden, schreib an **leave26@gmail.com** und nenne den Code der Tipprunde und deinen Namen.
 
 Wenn du dich nur abmeldest, bleiben deine Daten in deinem Konto und werden bei der nächsten Anmeldung wiederhergestellt.
 
