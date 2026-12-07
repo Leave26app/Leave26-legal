@@ -14,7 +14,7 @@ const WM = [
   { r: 6, name: "Halbfinale", first: 6 },
   { r: 7, name: "Finale", first: 7 },
 ];
-const DEFAULT_RULES = { exact: 1, fallback: 1.5, champ: 10, most180: 5, nine: 3, champCap: 50, most180Cap: 30 };
+const DEFAULT_RULES = { exact: 1, exactCap: null, fallback: 1.5, champ: 10, most180: 5, nine: 3, champCap: 50, most180Cap: 30 };
 
 /* ------------------------------------------------------------------ */
 /* Hilfen                                                              */
@@ -38,7 +38,28 @@ function scoresFor(first) {
   return { a, b: b.reverse() };
 }
 
-/* Punkte eines Tipps */
+/* Quoten für jedes exakte Ergebnis, abgeleitet aus den Siegquoten.
+   Siegchance ohne Buchmacher-Marge -> Satz-Gewinnchance q -> Wahrscheinlichkeit
+   jedes Satzergebnisses (Binomial) -> Quote = 1 / Wahrscheinlichkeit, gedeckelt. */
+const binom = (n, k) => { let r = 1; for (let i = 1; i <= k; i++) r = (r * (n - k + i)) / i; return r; };
+function winProb(q, n) { let s = 0; for (let l = 0; l < n; l++) s += binom(n - 1 + l, l) * Math.pow(q, n) * Math.pow(1 - q, l); return s; }
+export function scoreOdds(m, cap = null) {
+  if (!cap) cap = Infinity;
+  if (!m.o1 || !m.o2) return null;
+  const p = (1 / m.o1) / (1 / m.o1 + 1 / m.o2), n = m.first;
+  let lo = 0, hi = 1;
+  for (let i = 0; i < 60; i++) { const mid = (lo + hi) / 2; if (winProb(mid, n) < p) lo = mid; else hi = mid; }
+  const q = (lo + hi) / 2, out = {};
+  for (let l = 0; l < n; l++) {
+    const c = binom(n - 1 + l, l);
+    const pa = c * Math.pow(q, n) * Math.pow(1 - q, l), pb = c * Math.pow(1 - q, n) * Math.pow(q, l);
+    out[`${n}:${l}`] = Math.min(cap, Math.round(10 / pa) / 10);
+    out[`${l}:${n}`] = Math.min(cap, Math.round(10 / pb) / 10);
+  }
+  return out;
+}
+
+/* Punkte eines Tipps: richtiger Sieger = Siegquote, exaktes Ergebnis = Ergebnisquote */
 export function points(m, tip, rules) {
   if (!tip || m.r1 == null || m.r2 == null) return null;
   const won = m.r1 > m.r2 ? 1 : 2;
@@ -46,7 +67,9 @@ export function points(m, tip, rules) {
   if (won !== tipWon) return { pts: 0, win: false, exact: false };
   const odd = (won === 1 ? m.o1 : m.o2) ?? rules.fallback;
   const exact = tip[0] === m.r1 && tip[1] === m.r2;
-  return { pts: odd + (exact ? rules.exact : 0), win: true, exact };
+  if (!exact) return { pts: odd, win: true, exact: false };
+  const so = scoreOdds(m, rules.exactCap);
+  return { pts: so ? Math.max(so[`${m.r1}:${m.r2}`], odd) : odd + rules.exact, win: true, exact: true };
 }
 
 /* ------------------------------------------------------------------ */
@@ -241,9 +264,11 @@ function viewJoin() {
 
 function scoreButtons(m, tip, locked) {
   const { a, b } = scoresFor(m.first);
+  const so = scoreOdds(m, rules().exactCap);
   const btn = ([x, y]) => {
     const on = tip && tip[0] === x && tip[1] === y;
-    return `<button class="sb ${on ? "on" : ""}" ${locked ? "disabled" : ""} data-act="tip" data-m="${m.id}" data-s="${x}:${y}">${x}:${y}</button>`;
+    const q = so ? `<small>${fmtPts(so[`${x}:${y}`])}</small>` : "";
+    return `<button class="sb ${on ? "on" : ""}" ${locked ? "disabled" : ""} data-act="tip" data-m="${m.id}" data-s="${x}:${y}">${x}:${y}${q}</button>`;
   };
   return `<div class="sbs"><div>${a.map(btn).join("")}</div><div>${b.map(btn).join("")}</div></div>`;
 }
@@ -364,9 +389,10 @@ function viewRegeln() {
   return `<div class="card"><h2>So gibt es Punkte</h2>
   <ul class="rl">
     <li>Pro Partie tippst du das Satzergebnis, zum Beispiel 3:1. Damit tippst du auch den Sieger.</li>
-    <li><b>Richtiger Sieger:</b> du bekommst die Quote als Punkte. Tippst du richtig auf den Aussenseiter mit Quote 3,50, gibt es 3,5 Punkte, beim Favoriten mit 1,20 nur 1,2.</li>
-    <li><b>Exaktes Satzergebnis:</b> zusätzlich +${fmtPts(R.exact)} Pkt.</li>
-    <li>Fehlt bei einer Partie die Quote, zählt ein richtiger Sieger ${fmtPts(R.fallback)} Pkt.</li>
+    <li><b>Richtiger Sieger:</b> du bekommst die Siegquote als Punkte. Tippst du richtig auf den Aussenseiter mit Quote 3,50, gibt es 3,5 Punkte, beim Favoriten mit 1,20 nur 1,2.</li>
+    <li><b>Exaktes Ergebnis:</b> statt der Siegquote bekommst du die Ergebnisquote. Sie steht klein unter jedem Ergebnis, zum Beispiel 3:1 · 4,4. Je unwahrscheinlicher das Ergebnis, desto mehr Punkte${R.exactCap ? `, höchstens ${fmtPts(R.exactCap)}` : ""}.</li>
+    <li>Die Ergebnisquoten werden aus den Siegquoten berechnet: Wer als Favorit gilt, gewinnt auch die einzelnen Sätze eher.</li>
+    <li>Fehlt bei einer Partie die Quote, zählt ein richtiger Sieger ${fmtPts(R.fallback)} Pkt, ein exaktes Ergebnis ${fmtPts(R.fallback + R.exact)} Pkt.</li>
     <li>Es zählt die Quote, die bei Spielbeginn eingetragen ist.</li>
     <li>Tippen geht bis zum Spielbeginn. Danach sind die Tipps gesperrt, und erst dann siehst du die Tipps der anderen.</li>
     <li><b>Zusatzfragen:</b> Beim Weltmeister und bei den meisten 180ern gibt es die Quote des getippten Spielers als Punkte, höchstens ${fmtPts(R.champCap)} beziehungsweise ${fmtPts(R.most180Cap)}. Ohne Quote gibt es ${fmtPts(R.champ)} beziehungsweise ${fmtPts(R.most180)} Pkt. 9-Darter ja/nein: ${fmtPts(R.nine)} Pkt.</li>
@@ -421,7 +447,8 @@ function viewAdmin() {
 
   h += `<details class="card"><summary><b>Regeln und Zusatzfragen</b></summary>
   <div class="grid2">
-    <label>Bonus exaktes Ergebnis <input class="n" id="tt-r-exact" value="${R.exact}"></label>
+    <label>Ergebnisquote höchstens (leer = ohne Grenze) <input class="n" id="tt-r-exactcap" value="${R.exactCap ?? ""}"></label>
+    <label>Bonus exakt ohne Quote <input class="n" id="tt-r-exact" value="${R.exact}"></label>
     <label>Punkte ohne Quote <input class="n" id="tt-r-fallback" value="${R.fallback}"></label>
     <label>Weltmeister <input class="n" id="tt-r-champ" value="${R.champ}"></label>
     <label>Meiste 180er <input class="n" id="tt-r-most180" value="${R.most180}"></label>
@@ -572,7 +599,7 @@ async function act(e) {
     }
     else if (a === "saverules") {
       const g = (id, d) => num($(id).value) ?? d;
-      const R = { exact: g("#tt-r-exact", 0), fallback: g("#tt-r-fallback", 1), champ: g("#tt-r-champ", 0), most180: g("#tt-r-most180", 0), nine: g("#tt-r-nine", 0), champCap: g("#tt-r-champcap", 50), most180Cap: g("#tt-r-180cap", 30) };
+      const R = { exact: g("#tt-r-exact", 0), exactCap: g("#tt-r-exactcap", null), fallback: g("#tt-r-fallback", 1), champ: g("#tt-r-champ", 0), most180: g("#tt-r-most180", 0), nine: g("#tt-r-nine", 0), champCap: g("#tt-r-champcap", 50), most180Cap: g("#tt-r-180cap", 30) };
       await st.updateGroup(code, { rules: R, bonusLock: fromLocalInput($("#tt-block").value) }); toast("Regeln gespeichert.");
     }
     else if (a === "savebonusodds") {

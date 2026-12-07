@@ -21,6 +21,7 @@
 .tt .sbs.res{justify-content:flex-start;gap:6px}
 .tt .sb{font:700 15px/1 var(--body);min-width:46px;padding:10px 8px;border-radius:10px;border:1px solid var(--bd);background:var(--bg);color:var(--ink-2);cursor:pointer;font-variant-numeric:tabular-nums}
 .tt .sb:hover:not(:disabled){border-color:var(--ac)}
+.tt .sb small{display:block;font:600 11px/1 var(--body);opacity:.7;margin-top:4px}
 .tt .sb.on{background:var(--ac);border-color:var(--ac);color:var(--night)}
 .tt .sb:disabled{opacity:.4;cursor:default}
 .tt .tmf{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:8px;font-size:14px}
