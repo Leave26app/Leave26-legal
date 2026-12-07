@@ -1,5 +1,5 @@
 // Leave26 Tippspiel – Tipprunde mit Quoten für Darts-Turniere (WM).
-import { openStore } from "./tipp-store.js?v=20261207-1450";
+import { openStore } from "./tipp-store.js?v=20261207-1455";
 
 /* ------------------------------------------------------------------ */
 /* Turnierformat                                                       */
@@ -14,7 +14,7 @@ const WM = [
   { r: 6, name: "Halbfinale", first: 6 },
   { r: 7, name: "Finale", first: 7 },
 ];
-const PAGE_VERSION = "07.12. 14:50";
+const PAGE_VERSION = "07.12. 14:55";
 const DEFAULT_RULES = { exact: 1, exactCap: null, fallback: 1.5, champ: 10, sf: 3, nine: 3 };
 const NINE = [["0", "Keiner"], ["1", "Genau einer"], ["2+", "Zwei oder mehr"]];
 
@@ -543,7 +543,9 @@ function adminSettings() {
     <label>9-Darter ohne Quote <input class="n" id="tt-r-nine" value="${R.nine}"></label>
     <label>Ergebnisquote höchstens (leer = ohne Grenze) <input class="n" id="tt-r-exactcap" value="${R.exactCap ?? ""}"></label>
   </div>
-  <button class="b p" data-act="saverules">Speichern</button></div>` + setupCard(false);
+  <button class="b p" data-act="saverules">Speichern</button></div>` + setupCard(false) + `<details class="card"><summary><b>Tipprunde zurücksetzen</b></summary>
+  <p class="mu">Löscht alle Tipps, Zusatzfragen-Antworten und eingetragenen Ergebnisse, zum Beispiel nach einem Test. Partien, Quoten, Startzeiten, Zusatzfragen-Quoten und Mitspieler bleiben erhalten. Das lässt sich nicht rückgängig machen.</p>
+  <button class="b warn" data-act="reset">Alle Tipps und Ergebnisse löschen</button></details>`;
 }
 function viewAdmin() {
   const tabs = [["runden", "Runden"], ["zusatz", "Zusatzfragen"], ["spieler", "Mitspieler"], ["setup", "Einstellungen"]];
@@ -702,6 +704,16 @@ async function act(e) {
     }
     else if (a === "rround") { S.rangRound = +t.dataset.r; render(); }
     else if (a === "ovround") { S.ovRound = +t.dataset.r; render(); }
+    else if (a === "reset") {
+      if (!confirmInline(t, "Wirklich alles löschen? Nochmal klicken")) return;
+      t.disabled = true; toast("Wird zurückgesetzt …");
+      await st.resetTips(code, S.matches.map((m) => m.id), S.players.map((p) => p.uid));
+      const p = {}; for (const m of S.matches) { p[m.id] = { r1: null, r2: null, tips: null, byAdmin: null, locked: false }; if (m.round > 1) { p[m.id].p1 = ""; p[m.id].p2 = ""; } }
+      const ids = Object.keys(p); for (let i = 0; i < ids.length; i += 400) await st.updateMatches(code, Object.fromEntries(ids.slice(i, i + 400).map((k) => [k, p[k]])));
+      await st.updateGroup(code, { bonusResult: null });
+      S.mine = {}; S.bonus = null; S.bonusAll = null; S.ovTips = {}; S.openTips = {};
+      toast("Tipprunde zurückgesetzt: alle Tipps und Ergebnisse gelöscht.");
+    }
     else if (a === "switch") { localStorage.removeItem("l26-tipp-code"); location.href = location.pathname; return; }
     else if (a === "leave") {
       if (!confirmInline(t, "Wirklich verlassen?")) return;

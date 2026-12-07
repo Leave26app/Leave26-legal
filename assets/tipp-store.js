@@ -93,6 +93,11 @@ async function fireStore(cfg) {
       }
       await b.commit();
     },
+    async resetTips(code, mids, uids) {
+      const refs = [];
+      for (const u of uids) { refs.push(d("tg", code, "my", u), d("tg", code, "b", u)); for (const m of mids) refs.push(d("tg", code, "m", m, "t", u)); }
+      for (let i = 0; i < refs.length; i += 400) { const b = fs.writeBatch(db); refs.slice(i, i + 400).forEach((r) => b.delete(r)); await b.commit(); }
+    },
     async deleteMatches(code, ids) {
       const b = fs.writeBatch(db);
       for (const id of ids) b.delete(d("tg", code, "m", id));
@@ -177,6 +182,7 @@ function localStore() {
       upd(code, (x) => Object.entries(patches).forEach(([id, p]) => Object.assign(x.m[id], p)));
     },
     async deleteMatches(code, ids) { upd(code, (x) => ids.forEach((id) => delete x.m[id])); },
+    async resetTips(code, mids, uids) { upd(code, (x) => { x.t = {}; x.b = {}; }); },
     watchPlayers(code, cb) {
       return watch(() => { const x = g(code); cb(x ? Object.entries(x.p).map(([u, v]) => ({ uid: u, ...v })) : []); });
     },
