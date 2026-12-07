@@ -6,7 +6,9 @@ const SDK = "https://www.gstatic.com/firebasejs/10.14.1/";
 
 export async function openStore() {
   const cfg = window.L26_FIREBASE;
-  if (cfg && cfg.apiKey && !new URLSearchParams(location.search).has("local")) {
+  const q = new URLSearchParams(location.search);
+  if (q.has("demo")) return await demoStore();
+  if (cfg && cfg.apiKey && !q.has("local")) {
     return await fireStore(cfg);
   }
   return localStore();
@@ -144,12 +146,19 @@ async function fireStore(cfg) {
 /* ------------------------------------------------------------------ */
 /* Lokal (zum Testen): alles in localStorage, ?as=Name wählt den Spieler */
 /* ------------------------------------------------------------------ */
-function localStore() {
-  const KEY = "l26-tipp-local";
+/* Demo: fertige Beispiel-Tipprunde mit 5 Testspielern, nur im eigenen Browser */
+async function demoStore() {
+  const data = await fetch(new URL("tipp-demo.json", import.meta.url)).then((r) => r.json());
+  localStorage.setItem("l26-tipp-demo", JSON.stringify(data.store));
+  const st = localStore({ KEY: "l26-tipp-demo", as: "Kevin", now: data.now, demo: true }); st.demoCode = data.code; return st;
+}
+
+function localStore(o = {}) {
+  const KEY = o.KEY || "l26-tipp-local";
   const params = new URLSearchParams(location.search);
-  const as = params.get("as") || "ich";
+  const as = o.as || params.get("as") || "ich";
   const uid = "local-" + as.toLowerCase().replace(/[^a-z0-9]/g, "");
-  const clock = params.get("now") ? Date.parse(params.get("now")) : null;
+  const clock = o.now ? Date.parse(o.now) : params.get("now") ? Date.parse(params.get("now")) : null;
   const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } };
   const save = (x) => { localStorage.setItem(KEY, JSON.stringify(x)); fire(); };
   const subs = new Set();
@@ -162,7 +171,7 @@ function localStore() {
   const watch = (fn) => { subs.add(fn); fn(); return () => subs.delete(fn); };
 
   return {
-    kind: "local",
+    kind: o.demo ? "demo" : "local",
     uid,
     userName: as,
     async signIn() {},

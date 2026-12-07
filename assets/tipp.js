@@ -1,5 +1,5 @@
 // Leave26 Tippspiel – Tipprunde mit Quoten für Darts-Turniere (WM).
-import { openStore } from "./tipp-store.js?v=20261207-1515b";
+import { openStore } from "./tipp-store.js?v=20261207-1540";
 
 /* ------------------------------------------------------------------ */
 /* Turnierformat                                                       */
@@ -14,7 +14,7 @@ const WM = [
   { r: 6, name: "Halbfinale", first: 6 },
   { r: 7, name: "Finale", first: 7 },
 ];
-const PAGE_VERSION = "07.12. 15:35";
+const PAGE_VERSION = "07.12. 15:40";
 const DEFAULT_RULES = { exact: 1, exactCap: null, fallback: 1.5, champ: 10, sf: 3, nine: 3 };
 const NINE = [["0", "Keiner"], ["1", "Genau einer"], ["2+", "Zwei oder mehr"]];
 
@@ -201,7 +201,7 @@ async function boot() {
   catch (e) { root().innerHTML = `<div class="card"><b>Anmeldung fehlgeschlagen.</b><p class="mu">${esc(e.message)}</p></div>`; return; }
   if (!S.store.uid) { render(); return; }
   const q = new URLSearchParams(location.search);
-  const code = (q.get("g") || localStorage.getItem("l26-tipp-code") || "").toUpperCase();
+  const code = (q.get("g") || (S.store.kind === "demo" ? S.store.demoCode : localStorage.getItem("l26-tipp-code")) || "").toUpperCase();
   if (code) await openGroup(code, false); else render();
 }
 
@@ -210,7 +210,7 @@ async function openGroup(code, push = true) {
   const g = await S.store.getGroup(code).catch(() => null);
   if (!g) { S.code = null; localStorage.removeItem("l26-tipp-code"); toast("Diese Tipprunde gibt es nicht. Prüf den Code."); return; }
   S.code = code; S.group = g;
-  localStorage.setItem("l26-tipp-code", code);
+  if (S.store.kind !== "demo") localStorage.setItem("l26-tipp-code", code);
   if (push) { const u = new URL(location.href); u.searchParams.set("g", code); history.replaceState(null, "", u); }
   S.subs.push(S.store.watchGroup(code, (x) => { S.group = x; loadBonusAll(); render(); }));
   S.subs.push(S.store.watchMatches(code, (l) => { S.matches = l.sort((a, b) => a.round - b.round || a.no - b.no); render(); }));
@@ -240,6 +240,7 @@ function render() {
   const kept = {}; KEEP.forEach((id) => { const el = document.getElementById(id); if (el) kept[id] = el.value; });
   let h = S.msg ? `<div class="card tt-msg">${esc(S.msg)}</div>` : "";
   if (S.store && S.store.kind === "local") h += `<p class="mu">Testmodus: Daten liegen nur in diesem Browser.</p>`;
+  if (S.store && S.store.kind === "demo") h += `<p class="wa">Demo mit 5 Testspielern, Stand Montag 14.12. nachts. Änderungen bleiben nur in diesem Browser und werden beim Neuladen zurückgesetzt.</p>`;
   if (!S.store.uid) h += viewLogin();
   else if (!S.code) h += viewStart();
   else if (!S.playersLoaded || !S.group) h += `<p class="mu">Lädt …</p>`;
