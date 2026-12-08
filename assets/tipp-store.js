@@ -130,10 +130,18 @@ async function fireStore(cfg) {
     },
     // Mitspieler: nur Neue/Umbenannte nachladen; alle 6 Stunden komplett (für Entfernte).
     watchPlayers(code, cb) {
-      return cachedWatch("p", code, "p", "t", (s) => { const x = s.data(); return { uid: s.id, name: x.name, t: ms(x.t) }; }, cb, 6 * 3600e3);
+      return cachedWatch("p", code, "p", "t", (s) => { const x = s.data(); return { uid: s.id, name: x.name, bot: !!x.bot, t: ms(x.t) }; }, cb, 6 * 3600e3);
     },
     async join(code, name) {
       await fs.setDoc(d("tg", code, "p", uid), { name, t: fs.serverTimestamp() });
+    },
+    // Modell-Tipper: ein virtueller Mitspieler (uid „bot-…“), den nur der Spielleiter anlegt und befüllt.
+    async addBot(code, u, name) {
+      await fs.setDoc(d("tg", code, "p", u), { name, bot: true, t: fs.serverTimestamp() });
+    },
+    async setBonusFor(code, u, data) {
+      await fs.setDoc(d("tg", code, "b", u), { ...data, uid: u, t: fs.serverTimestamp() });
+      await mark(code, u, { bonus: true });
     },
     async removePlayer(code, u) {
       await fs.deleteDoc(d("tg", code, "p", u));
@@ -250,6 +258,8 @@ function localStore(o = {}) {
       return watch(() => { const x = g(code); cb(x ? Object.entries(x.p).map(([u, v]) => ({ uid: u, ...v })) : []); });
     },
     async join(code, name) { upd(code, (x) => { x.p[uid] = { name }; }); },
+    async addBot(code, u, name) { upd(code, (x) => { x.p[u] = { name, bot: true }; }); },
+    async setBonusFor(code, u, data) { upd(code, (x) => { x.b[u] = { ...data, uid: u }; }); },
     async removePlayer(code, u) { upd(code, (x) => { delete x.p[u]; }); },
     async getMine(code) {
       const x = g(code); const out = {};

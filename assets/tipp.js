@@ -1,5 +1,5 @@
 // Leave26 Tippspiel – Tipprunde mit Quoten für Darts-Turniere (WM).
-import { openStore } from "./tipp-store.js?v=20261207-1830";
+import { openStore } from "./tipp-store.js?v=20261208-1900";
 
 /* ------------------------------------------------------------------ */
 /* Turnierformat                                                       */
@@ -14,7 +14,7 @@ const WM = [
   { r: 6, name: "Halbfinale", first: 6 },
   { r: 7, name: "Finale", first: 7 },
 ];
-const PAGE_VERSION = "07.12. 18:30";
+const PAGE_VERSION = "08.12. 19:00";
 const DEFAULT_RULES = { exact: 1, exactCap: null, fallback: 1.5, champ: 10, sf: 3, nine: 3 };
 const NINE = [["0", "Keiner"], ["1", "Genau einer"], ["2+", "Zwei oder mehr"]];
 
@@ -617,10 +617,67 @@ function adminBonus() {
 }
 function adminPlayers() {
   if (S.done === undefined && S.store.listDone) { S.done = null; S.store.listDone(S.code).then((x) => { S.done = x; render(); }).catch(() => { S.done = false; render(); }); }
-  return doneCard() + `<div class="card"><h2>Einladen</h2>
+  return doneCard() + botCard() + `<div class="card"><h2>Einladen</h2>
   <div class="row"><input readonly id="tt-link" value="${esc(inviteLink())}" style="flex:1"><button class="b" data-act="copy">Kopieren</button></div>
   <p class="mu">${S.players.length} Mitspieler. Mit × entfernst du jemanden aus der Runde.</p>
   <div class="ot">${S.players.map((p) => `<span class="chip">${esc(p.name)}${p.uid === S.store.uid ? " (du)" : ` <button class="x" title="Entfernen" data-act="kick" data-u="${p.uid}">×</button>`}</span>`).join("")}</div></div>`;
+}
+/* Modell-Tipper: virtueller Mitspieler, dessen Tipps der Spielleiter einfügt */
+const BOT_ID = "bot-modell";
+function botCard() {
+  const bot = S.players.find((p) => p.uid === BOT_ID);
+  if (!bot) return `<details class="card"><summary><b>Modell-Tipper hinzufügen</b></summary>
+  <p class="mu">Ein virtueller Mitspieler, der nur nach Statistik tippt. Er erscheint ganz normal in der Rangliste. Seine Tipps fügst du hier ein.</p>
+  <div class="row"><input id="tt-bot-name" maxlength="24" value="Leave26-Modell 🤖" style="flex:1"><button class="b p" data-act="botadd">Hinzufügen</button></div></details>`;
+  return `<details class="card"${S.botOpen ? " open" : ""}><summary><b>Tipps für ${esc(bot.name)} einfügen</b></summary>
+  <p class="mu">Eine Partie pro Zeile, zum Beispiel <code>Luke Littler – Christian Kist 3:0</code>. Zusatzfragen als <code>Weltmeister: …</code>, <code>Halbfinale: A, B, C, D</code> und <code>9-Darter: 0, 1 oder 2+</code>. Begonnene Partien werden übersprungen. Erneutes Einfügen überschreibt die Tipps.</p>
+  <textarea id="tt-bot-txt" rows="8" placeholder="Luke Littler – Christian Kist 3:0"></textarea>
+  <div class="row"><button class="b p" data-act="botimport">Tipps speichern</button></div>
+  ${S.botRes ? `<p class="${S.botRes.miss.length ? "wa" : "mu"}">${esc(S.botRes.text)}</p>` : ""}</details>`;
+}
+function parseBotTips(text) {
+  const rows = [], bonus = {}, bad = [];
+  for (const raw of text.split(/\r?\n/)) {
+    const line = raw.trim(); if (!line) continue;
+    let m;
+    if ((m = line.match(/^weltmeister\s*:\s*(.+)$/i))) { bonus.champ = m[1].trim(); continue; }
+    if ((m = line.match(/^halbfinale\s*:\s*(.+)$/i))) { bonus.sf = m[1].split(/[,;]/).map((x) => x.trim()).filter(Boolean).slice(0, 4); continue; }
+    if ((m = line.match(/^9-?darter\s*:\s*(0|1|2\+)\s*$/i))) { bonus.nine = m[1]; continue; }
+    m = line.match(/^(.+?)\s+[–—-]\s+(.+?)\s+(\d{1,2})\s*:\s*(\d{1,2})\s*$/);
+    if (m) rows.push({ p1: m[1].trim(), p2: m[2].trim(), s1: +m[3], s2: +m[4] }); else bad.push(line);
+  }
+  return { rows, bonus, bad };
+}
+async function importBot(text) {
+  const st = S.store, code = S.code, { rows, bonus, bad } = parseBotTips(text);
+  const open = S.matches.filter((m) => ready(m));
+  const last = (n) => norm(n).split(" ").slice(-1)[0];
+  let ok = 0; const skip = [], miss = [...bad];
+  for (const r of rows) {
+    let m = open.find((x) => (sameName(x.p1, r.p1) && sameName(x.p2, r.p2)) || (sameName(x.p1, r.p2) && sameName(x.p2, r.p1)));
+    let swap = m ? !sameName(m.p1, r.p1) : false;
+    if (!m) { const c = open.filter((x) => (last(x.p1) === last(r.p1) && last(x.p2) === last(r.p2)) || (last(x.p1) === last(r.p2) && last(x.p2) === last(r.p1))); if (c.length === 1) { m = c[0]; swap = last(m.p1) !== last(r.p1); } }
+    if (!m) { miss.push(`${r.p1} – ${r.p2}`); continue; }
+    if (started(m)) { const ln = (n) => n.split(" ").slice(-1)[0]; skip.push(`${ln(m.p1)} – ${ln(m.p2)}`); continue; }
+    const [s1, s2] = swap ? [r.s2, r.s1] : [r.s1, r.s2];
+    if (s1 === s2) { miss.push(`${r.p1} – ${r.p2} (unentschieden)`); continue; }
+    await st.setTipFor(code, m.id, BOT_ID, s1, s2); ok++;
+  }
+  let btxt = "";
+  if (Object.keys(bonus).length) {
+    if (bonusLocked()) btxt = " Zusatzfragen sind schon gesperrt, nicht gespeichert.";
+    else {
+      const names = allPlayers(), pick = (n) => names.find((x) => sameName(x, n)) || null;
+      const b = {};
+      if (bonus.champ) { b.champ = pick(bonus.champ); if (!b.champ) miss.push("Weltmeister: " + bonus.champ); }
+      if (bonus.sf) { b.sf = bonus.sf.map(pick).filter(Boolean); if (b.sf.length < bonus.sf.length) miss.push("Halbfinale: " + bonus.sf.join(", ")); }
+      if (bonus.nine) b.nine = bonus.nine;
+      const old = (S.bonusAll || []).find((x) => x.uid === BOT_ID) || {};
+      await st.setBonusFor(code, BOT_ID, { champ: b.champ ?? old.champ ?? null, sf: b.sf ?? old.sf ?? [], nine: b.nine ?? old.nine ?? null });
+      btxt = " Zusatzfragen gespeichert.";
+    }
+  }
+  S.botRes = { miss, text: `${ok} Tipps gespeichert.${skip.length ? ` Übersprungen (schon begonnen): ${skip.join(", ")}.` : ""}${btxt}${miss.length ? ` Nicht erkannt: ${miss.join("; ")}` : ""}` };
 }
 // Wer hat die nächsten Partien schon getippt? Nur ja/nein, keine Ergebnisse.
 function doneCard() {
@@ -858,6 +915,15 @@ async function act(e) {
       const v = fromLocalInput($("#tt-allstart").value); if (!v) return toast("Wähl Datum und Uhrzeit.");
       const p = {}; S.matches.filter((m) => m.round === S.adminRound && !started(m)).forEach((m) => (p[m.id] = { start: v }));
       await st.updateMatches(code, p); toast("Beginn gesetzt.");
+    }
+    else if (a === "botadd") {
+      const name = ($("#tt-bot-name").value || "").trim().slice(0, 24) || "Leave26-Modell";
+      await st.addBot(code, BOT_ID, name); S.botOpen = true; toast("Modell-Tipper hinzugefügt.");
+    }
+    else if (a === "botimport") {
+      S.botOpen = true; t.disabled = true;
+      try { await importBot($("#tt-bot-txt").value); } finally { t.disabled = false; }
+      S.done = undefined; render();
     }
     else if (a === "kick") {
       if (!confirmInline(t, "Wirklich?")) return;
