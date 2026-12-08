@@ -1,5 +1,5 @@
 // Leave26 Tippspiel – Tipprunde mit Quoten für Darts-Turniere (WM).
-import { openStore } from "./tipp-store.js?v=20261208-1900";
+import { openStore } from "./tipp-store.js?v=20261208-1840";
 
 /* ------------------------------------------------------------------ */
 /* Turnierformat                                                       */
@@ -14,7 +14,7 @@ const WM = [
   { r: 6, name: "Halbfinale", first: 6 },
   { r: 7, name: "Finale", first: 7 },
 ];
-const PAGE_VERSION = "08.12. 19:00";
+const PAGE_VERSION = "08.12. 18:40";
 const DEFAULT_RULES = { exact: 1, exactCap: null, fallback: 1.5, champ: 10, sf: 3, nine: 3 };
 const NINE = [["0", "Keiner"], ["1", "Genau einer"], ["2+", "Zwei oder mehr"]];
 
@@ -242,6 +242,16 @@ async function openGroup(code, push = true) {
   S.mine = await S.store.getMine(code).catch(() => ({}));
   S.bonus = await S.store.getBonus(code).catch(() => null);
   render();
+  syncDone(code);
+}
+// Damit der Spielleiter auch ältere Tipps unter „Wer hat schon getippt?“ sieht: einmal nachziehen, nur wenn sich etwas geändert hat.
+function syncDone(code) {
+  if (!S.store.syncDone || !S.store.uid) return;
+  const mids = Object.keys(S.mine || {}).sort(), bonus = !!(S.bonus && (S.bonus.champ || (S.bonus.sf || []).length || S.bonus.nine));
+  if (!mids.length && !bonus) return;
+  const K = `l26-ds:${code}:${S.store.uid}`, sig = mids.join(",") + "|" + bonus;
+  try { if (localStorage.getItem(K) === sig) return; } catch (e) { /* egal */ }
+  S.store.syncDone(code, mids, bonus).then(() => { try { localStorage.setItem(K, sig); } catch (e) { /* egal */ } }).catch((e) => console.warn("Tipp-Stand", e));
 }
 
 async function loadBonusAll() {

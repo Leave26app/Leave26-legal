@@ -156,6 +156,11 @@ async function fireStore(cfg) {
       await fs.setDoc(d("tg", code, "my", uid), { tips: { [mid]: [s1, s2] } }, { merge: true });
       await mark(code, uid, { m: { [mid]: true } });
     },
+    // Tipp-Stand nachziehen (z. B. Tipps von vor der Einführung oder von einer alten Seitenversion)
+    async syncDone(code, mids, bonus) {
+      const m = {}; mids.forEach((x) => { m[x] = true; });
+      await fs.setDoc(d("tg", code, "d", uid), { m, bonus: !!bonus, t: fs.serverTimestamp() }, { merge: true });
+    },
     async setTipFor(code, mid, u, s1, s2) {
       await fs.setDoc(d("tg", code, "m", mid, "t", u), { uid: u, s1, s2, by: "admin", t: fs.serverTimestamp() });
       await mark(code, u, { m: { [mid]: true } });
