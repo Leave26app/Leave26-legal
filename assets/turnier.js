@@ -133,7 +133,22 @@ var EN = {
   "Der Sieger braucht genau {0} Sätze, der Verlierer weniger.": "The winner needs exactly {0} sets, the loser fewer.",
   "Legs gesamt": "Total legs", "Ergebnis in Sätzen eintragen.": "Enter the result in sets.",
   "Rang: Punkte, Satz-Differenz, Leg-Differenz, Ø-Average.": "Rank: points, set difference, leg difference, average.",
-  "Legs gesamt eintragen (freiwillig), dann zählt bei Gleichstand die Leg-Differenz.": "Enter total legs (optional); the leg difference then breaks ties."
+  "Legs gesamt eintragen (freiwillig), dann zählt bei Gleichstand die Leg-Differenz.": "Enter total legs (optional); the leg difference then breaks ties.",
+  "Spiele per Handy": "Matches by phone",
+  "Spiele per Handy starten": "Start matches by phone",
+  "Spieler öffnen das Turnier in der Leave26-App, spielen ihr Spiel im Zähler und das Ergebnis landet automatisch hier – mit Average, 180ern und höchstem Finish. Läuft über den kostenlosen Dienst ntfy.sh, solange diese Seite offen ist.": "Players open the tournament in the Leave26 app, play their match in the scorer and the result lands here automatically – with average, 180s and highest finish. Runs via the free service ntfy.sh while this page is open.",
+  "QR-Code mit dem Handy scannen oder in der App unter Spielen › Turnier › „Turnier am PC“ den Code eingeben:": "Scan the QR code with your phone or enter the code in the app under Play › Tournament › “Tournament on PC”:",
+  "Link kopiert": "Link copied",
+  "vom Handy eingetragen": "entered from a phone",
+  "Spiel nicht gefunden": "Match not found",
+  "Spiel hat schon ein Ergebnis": "Match already has a result",
+  "Spiel ist noch nicht dran": "Match is not up yet",
+  "Andere Spieler": "Different players",
+  "Turnierspiel in Leave26": "Tournament match in Leave26",
+  "Öffne das Turnier in der Leave26-App. Dort siehst du die offenen Spiele, spielst im Zähler und das Ergebnis landet automatisch beim Turnier-PC.": "Open the tournament in the Leave26 app. You'll see the open matches there, play in the scorer and the result goes to the tournament PC automatically.",
+  "In Leave26 öffnen": "Open in Leave26",
+  "Code": "Code",
+  "Gratis im Play Store laden": "Get it free on Google Play"
 };
 function lang() { return document.documentElement.lang === "en" ? "en" : "de"; }
 function t(s) {
@@ -890,14 +905,19 @@ function resetTournament() { S.ts = {}; S.bets = []; S.defer = {}; S.started = f
 function hasResults() { return Object.keys(S.res).some(function (k) { var r = S.res[k]; return r && (r.la != null || r.lb != null); }); }
 
 function saveResult(id, form) {
-  var m = B().byId[id]; if (!m) return false;
   var g = function (n) { var el = form.querySelector('[name="' + n + '"]'); return el ? num(el.value) : null; };
   var r = { la: g("la"), lb: g("lb"), a1: g("a1"), a2: g("a2"), o1: g("o1"), o2: g("o2"), h1: g("h1"), h2: g("h2"), b1: g("b1"), b2: g("b2"), g1: g("g1"), g2: g("g2") };
+  var err = applyResult(id, r);
+  if (err) { UI.err[id] = err; return false; }
+  return true;
+}
+// Ergebnis prüfen und speichern (Formular oder Handy). Liefert "" oder einen Fehlertext.
+function applyResult(id, r) {
+  var m = B().byId[id]; if (!m) return "?";
   ["la", "lb", "o1", "o2", "h1", "h2", "b1", "b2", "g1", "g2"].forEach(function (k) { if (r[k] != null) r[k] = Math.max(0, Math.round(r[k])); });
   if (r.h1 != null && r.h1 > 170) r.h1 = 170; if (r.h2 != null && r.h2 > 170) r.h2 = 170;
   if (!finished(r, m.st)) {
-    UI.err[id] = fix2(m.st) ? t("Bei 2 Legs fix muss die Summe 2 sein (2:0, 1:1, 0:2).") : isSets(m.st) ? t("Der Sieger braucht genau {0} Sätze, der Verlierer weniger.", need(m.st)) : t("Der Sieger braucht genau {0} Legs, der Verlierer weniger.", need(m.st));
-    return false;
+    return fix2(m.st) ? t("Bei 2 Legs fix muss die Summe 2 sein (2:0, 1:1, 0:2).") : isSets(m.st) ? t("Der Sieger braucht genau {0} Sätze, der Verlierer weniger.", need(m.st)) : t("Der Sieger braucht genau {0} Legs, der Verlierer weniger.", need(m.st));
   }
   delete UI.err[id];
   S.res[id] = r; dirty();
@@ -907,7 +927,7 @@ function saveResult(id, form) {
   var bi = onBoard(id);
   if (bi >= 0) { freeBoard(bi); dirty(); if (S.auto) callNext(bi); }
   UI.edit = null;
-  return true;
+  return "";
 }
 
 
@@ -1236,7 +1256,7 @@ function viewBoards() {
   if (champ && champ[0] != null) h += '<div class="card champ">🏆 ' + t("Turniersieger") + "<b>" + esc(nm(champ[0])) + "</b></div>";
   h += '<div class="grid">';
   for (var b = 0; b < S.nb; b++) h += boardCard(b);
-  h += "</div>" + pauseHtml();
+  h += "</div>" + pauseHtml() + playCard();
   h += '<div class="grid"><div class="card"><h2>⏱ ' + t("Wartezeiten") + "</h2>" + waitHtml() + "</div>" +
     '<div class="card"><h2>' + t("Warteschlange") + ' <span class="mu">(' + q.length + ")</span></h2>" +
     (q.slice(0, 15).map(function (id, n) {
@@ -1526,6 +1546,113 @@ function liveCard() {
     (UI.liveMsg ? '<p class="w">' + esc(UI.liveMsg) + "</p>" : "") + "</div>";
 }
 
+/* ---------- Spiele per Handy (Leave26-App, live über ntfy.sh) ----------
+   Der Turnier-Laptop schickt die spielbaren Spiele an l26p-<code>-s. Die Leave26-App öffnet den Code,
+   spielt ein Spiel im X01-Zähler und schickt das Ergebnis an l26p-<code>-r. Der Laptop prüft es
+   (Spiel noch offen? richtige Spieler?) und trägt es ein wie von Hand. */
+function playCode() { var c = "ABCDEFGHJKMNPQRSTUVWXYZ23456789", s = ""; for (var i = 0; i < 6; i++) s += c.charAt(Math.floor(Math.random() * c.length)); return s; }
+function playTopic(sfx) { return NTFY + "l26p-" + String(S.pid).toLowerCase() + "-" + sfx; }
+function playUrl() { return location.origin + location.pathname + "?spiel=" + S.pid; }
+function playOn() { return !!(S.pid && S.started); }
+function playPayload() {
+  var open = B().list.filter(function (m) { var r = resolve(m.id), p = players(m.id); return r.playable && p[0] != null && p[1] != null && !fix2(m.st); });
+  var o = {
+    v: 1, n: S.name || "", ts: Date.now(), done: !!podium(),
+    m: open.slice(0, 24).map(function (m) {
+      var p = players(m.id), md = mode(m.st), sets = isSets(m.st);
+      return { i: m.id, l: m.label, md: strip(modeTxt(m.st)), a: [p[0], nm(p[0])], b: [p[1], nm(p[1])], on: onBoard(m.id) + 1,
+               x: md.x || 501, legs: sets ? (md.sets + 1) / 2 : need(m.st), sets: sets ? need(m.st) : 0 };
+    }),
+    ok: (S.pidOk || []).slice(-30), rj: S.pidRej || {}
+  };
+  var s = JSON.stringify(o);
+  while (unescape(encodeURIComponent(s)).length > 3800 && o.m.length > 1) { o.m.pop(); s = JSON.stringify(o); }
+  return s;
+}
+function playPush(force) {
+  if (!playOn()) return;
+  var s = playPayload(), key = s.replace(/"ts":\d+,/, ""), now = Date.now();
+  if (!force && key === UI.ppKey && now - (UI.ppAt || 0) < 300000) return;   // unverändert: alle 5 Min. trotzdem einmal senden
+  if (now - (UI.ppAt || 0) < 1500) { clearTimeout(UI.ppT); UI.ppT = setTimeout(function () { playPush(force); }, 1600); return; }
+  UI.ppKey = key; UI.ppAt = now;
+  try { fetch(playTopic("s"), { method: "POST", body: s }).then(function (r) { UI.ppOk = r.ok; }, function () { UI.ppOk = false; }); } catch (e) {}
+}
+function playResult(d) {
+  if (!d || d.t !== "res" || !d.n) return;
+  S.pidSeen = S.pidSeen || {};
+  if (S.pidSeen[d.n]) return;
+  S.pidSeen[d.n] = 1;
+  var rej = function (why) { S.pidRej = S.pidRej || {}; S.pidRej[d.n] = why; var ks = Object.keys(S.pidRej); if (ks.length > 12) delete S.pidRej[ks[0]]; };
+  var id = String(d.m || ""), m = B().byId[id];
+  if (!m) return rej(t("Spiel nicht gefunden"));
+  var rs = resolve(id), p = players(id);
+  if (rs.done) return rej(t("Spiel hat schon ein Ergebnis"));
+  if (!rs.playable) return rej(t("Spiel ist noch nicht dran"));
+  var swap = false;
+  if (+d.a === p[1] && +d.b === p[0]) swap = true;
+  else if (+d.a !== p[0] || +d.b !== p[1]) return rej(t("Andere Spieler"));
+  var k = function (x) { return d[x] == null ? null : +d[x]; };
+  var r = swap
+    ? { la: k("lb"), lb: k("la"), a1: k("a2"), a2: k("a1"), o1: k("o2"), o2: k("o1"), h1: k("h2"), h2: k("h1"), b1: k("b2"), b2: k("b1"), g1: k("g2"), g2: k("g1") }
+    : { la: k("la"), lb: k("lb"), a1: k("a1"), a2: k("a2"), o1: k("o1"), o2: k("o2"), h1: k("h1"), h2: k("h2"), b1: k("b1"), b2: k("b2"), g1: k("g1"), g2: k("g2") };
+  r.app = 1;
+  var err = applyResult(id, r);
+  if (err) return rej(err);
+  S.pidOk = S.pidOk || []; S.pidOk.push(d.n); if (S.pidOk.length > 40) S.pidOk.shift();
+  UI.playMsg = "📱 " + nm(p[0]) + " " + r.la + ":" + r.lb + " " + nm(p[1]) + " – " + t("vom Handy eingetragen");
+}
+function playListen() {
+  if (!playOn()) { if (UI.pes) { UI.pes.close(); UI.pes = null; } return; }
+  if (UI.pes && UI.pesFor === S.pid) return;
+  if (UI.pes) UI.pes.close();
+  var es; try { es = new EventSource(playTopic("r") + "/sse?since=" + encodeURIComponent(S.pidSince || "all")); } catch (e) { return; }
+  UI.pes = es; UI.pesFor = S.pid;
+  es.onopen = function () { if (!UI.pesOk) { UI.pesOk = true; if (S.tab === "p" && !UI.tv) softRender(); } };
+  es.onmessage = function (ev) {
+    var d; try { d = JSON.parse(ev.data); } catch (e) { return; }
+    if (d.event && d.event !== "message") return;
+    if (d.id) S.pidSince = d.id;
+    var b; try { b = JSON.parse(d.message); } catch (e) { save(); return; }
+    dirty(); playResult(b); dirty(); save(); softRender(); playPush(true);
+  };
+  es.onerror = function () { UI.pesOk = false; es.close(); if (UI.pes === es) UI.pes = null; setTimeout(function () { playListen(); }, 3000); };
+}
+function playQr(el) {
+  // QR-Code erst laden, wenn er gebraucht wird
+  var draw = function (box) { try { var q = qrcode(0, "M"); q.addData(playUrl()); q.make(); box.innerHTML = q.createSvgTag({ cellSize: 4, margin: 2, scalable: true }); } catch (e) {} };
+  if (window.qrcode) return draw(el);
+  if (UI.qrLoading) return; UI.qrLoading = true;
+  var sc = document.createElement("script"); sc.src = "https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js";
+  sc.onload = function () { UI.qrLoading = false; var x = document.getElementById("tp-qr"); if (x) draw(x); };
+  sc.onerror = function () { UI.qrLoading = false; };
+  document.head.appendChild(sc);
+}
+function playCard() {
+  if (!S.pid) return '<div class="card"><h2>📱 ' + t("Spiele per Handy") + '</h2><p class="mu">' + t("Spieler öffnen das Turnier in der Leave26-App, spielen ihr Spiel im Zähler und das Ergebnis landet automatisch hier – mit Average, 180ern und höchstem Finish. Läuft über den kostenlosen Dienst ntfy.sh, solange diese Seite offen ist.") + '</p><button class="b p" data-do="playon">📱 ' + t("Spiele per Handy starten") + "</button></div>";
+  return '<div class="card playcard"><h2>📱 ' + t("Spiele per Handy") + ' <span class="mu">· ' + (UI.pesOk ? '<span class="w">● ' + t("verbunden") + "</span>" : t("verbinde …")) + "</span></h2>" +
+    '<div class="playrow"><div id="tp-qr" class="qr"></div><div><p class="mu">' + t("QR-Code mit dem Handy scannen oder in der App unter Spielen › Turnier › „Turnier am PC“ den Code eingeben:") + '</p><div class="pcode">' + esc(S.pid) + "</div>" +
+    '<div class="row"><button class="b p" data-do="playshare">📤 ' + t("Link teilen") + '</button><button class="b" data-do="playoff">' + t("Beenden") + "</button></div></div></div>" +
+    (UI.playMsg ? '<p class="w">' + esc(UI.playMsg) + "</p>" : "") + "</div>";
+}
+
+/* ---------- Handy ohne App: Seite zum Öffnen in Leave26 ---------- */
+function playJoin(code) {
+  var STORE = "https://play.google.com/store/apps/details?id=com.leave26.app";
+  var android = /Android/i.test(navigator.userAgent);
+  var nav = document.getElementById("tp-nav"), view = document.getElementById("tp-view"), intro = document.getElementById("tp-intro"), h1 = document.getElementById("tp-h1");
+  nav.innerHTML = ""; if (intro) intro.hidden = true;
+  function draw() {
+    if (h1) h1.textContent = "📱 " + t("Turnierspiel in Leave26");
+    var app = "intent://turnier?c=" + encodeURIComponent(code) + "#Intent;scheme=leave26;package=com.leave26.app;S.browser_fallback_url=" + encodeURIComponent(STORE) + ";end";
+    view.innerHTML = '<div class="card"><p>' + t("Öffne das Turnier in der Leave26-App. Dort siehst du die offenen Spiele, spielst im Zähler und das Ergebnis landet automatisch beim Turnier-PC.") + "</p>" +
+      (android ? '<p><a class="b p" href="' + esc(app) + '">' + t("In Leave26 öffnen") + "</a></p>" : "") +
+      '<p class="mu">' + t("Code") + ': <b class="pcode">' + esc(code) + "</b></p>" +
+      '<p><a class="b" href="' + STORE + '" rel="noopener">' + t("Gratis im Play Store laden") + "</a></p></div>";
+  }
+  document.addEventListener("l26:lang", draw);
+  draw();
+}
+
 /* ---------- Handy-Ansicht für Wettende ---------- */
 function guest(id) {
   var G = { st: null, me: null, pend: {}, pick: {}, ok: false, last: "" }, GK = "l26-wette-" + id;
@@ -1619,12 +1746,13 @@ function render() {
   if (intro) { intro.textContent = t("Plane dein lokales Dartturnier kostenlos: Teilnehmer eintragen, auslosen, Spiele auf die Boards verteilen und alles live auf dem TV zeigen. Alles bleibt in deinem Browser gespeichert."); intro.hidden = !!S.started; }
   var nav = document.getElementById("tp-nav"), view = document.getElementById("tp-view");
   if (UI.tv) announce();   // Ansage nur im TV-Tab, sonst spricht es doppelt
-  if (!UI.tvTab) { liveListen(); livePush(); }
+  if (!UI.tvTab) { liveListen(); livePush(); playListen(); playPush(); }
   if (UI.tv) { nav.innerHTML = ""; view.innerHTML = viewTv(); fitTv(); return; }
   root.style.zoom = "";
   var tabs = TABS.filter(function (x) { return !(x[0] === "w" && !(S.bet && S.bet.on)) && !(x[0] === "k" && (S.fmt === "league" || (S.fmt === "swiss" && S.sko < 2))); });
   nav.innerHTML = tabs.map(function (x) { return '<button class="' + (S.tab === x[0] ? "on" : "") + '" data-do="tab" data-v="' + x[0] + '">' + t(x[1]) + "</button>"; }).join("");
   view.innerHTML = S.tab === "t" ? viewSetup() : S.tab === "g" ? viewSchedule() : S.tab === "p" ? viewBoards() : S.tab === "k" ? viewBracket() : S.tab === "w" ? viewBets() : viewStats();
+  var qe = document.getElementById("tp-qr"); if (qe) playQr(qe);
 }
 
 /* ---------- Ereignisse ---------- */
@@ -1679,6 +1807,13 @@ root.addEventListener("click", function (e) {
     case "say": UI.say = !UI.say; UI.ann = {}; for (var sb = 0; sb < S.nb; sb++) UI.ann[sb] = S.board[sb] || null;
       if (UI.say && window.speechSynthesis) speak(lang() === "en" ? "Announcements on." : "Ansagen an."); break;
     case "share": shareImage(); return;
+    case "playon": S.pid = playCode(); S.pidSince = null; S.pidSeen = {}; S.pidRej = {}; S.pidOk = []; UI.ppKey = null; UI.playMsg = ""; break;
+    case "playoff": S.pid = null; UI.playMsg = ""; break;
+    case "playshare":
+      var pu = playUrl(), pt = (lang() === "en" ? "Play your tournament match in Leave26: " : "Turnierspiel in Leave26 spielen: ") + pu + " (Code " + S.pid + ")";
+      if (navigator.share) navigator.share({ text: pt }).catch(function () {});
+      else if (navigator.clipboard) navigator.clipboard.writeText(pt).then(function () { UI.playMsg = t("Link kopiert"); softRender(); });
+      break;
     case "liveon": S.live = liveId(); S.liveSince = null; S.liveSeen = {}; S.liveRej = {}; UI.lpKey = null; break;
     case "liveoff": S.live = null; UI.liveMsg = ""; break;
     case "liveshare":
@@ -1734,6 +1869,8 @@ window.addEventListener("storage", function (e) { if (GUEST) return; if (e.key =
 document.addEventListener("l26:lang", function () { if (!GUEST) render(); });
 setInterval(function () { root.querySelectorAll("[data-w]").forEach(function (el) { var ts = +el.getAttribute("data-w"); if (ts) el.textContent = fmtTime(ts); }); }, 1000);
 
+var PLAYJOIN = new URLSearchParams(location.search).get("spiel");
+if (PLAYJOIN && /^[A-Za-z0-9]{6}$/.test(PLAYJOIN)) { document.body.classList.add("guest"); playJoin(PLAYJOIN.toUpperCase()); return; }
 var GUEST = new URLSearchParams(location.search).get("wette");
 if (GUEST && /^[a-z0-9]{6,20}$/.test(GUEST)) { document.body.classList.add("guest"); guest(GUEST); return; }
 GUEST = null;
