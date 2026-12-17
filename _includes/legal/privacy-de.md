@@ -8,7 +8,7 @@ Verantwortlich für die Bearbeitung deiner Daten ist der Entwickler von Leave26:
 
 ## 2. Das Wichtigste in Kürze
 
-- Du meldest dich mit deinem **Google-Konto** an. Leave26 hat keine eigenen Passwörter.
+- Du meldest dich mit deinem **Google-Konto** an. Leave26 hat keine eigenen Passwörter. Du kannst die App auch **ohne Konto** nutzen; dann bleiben deine Daten nur auf deinem Gerät.
 - Dein Dart-Fortschritt (Checkouts, Verlauf, 180er, eigene Meilensteine, X01-Spiele, Training, Profil) wird in deinem **persönlichen Cloud-Konto** gespeichert, damit er auf all deinen Geräten verfügbar ist.
 - Leave26 verwendet **keine Werbung, keine Analyse-Tools und kein Tracking**.
 - Deine Daten werden **nicht verkauft** und nicht an Werbetreibende oder andere Dritte weitergegeben.
@@ -33,6 +33,7 @@ Dein Vorname kann einmalig als Standard-Anzeigename in deinem Leave26-Profil ver
 - Einträge im Checkout-Verlauf (Checkout-Zahl, Weg, Datum und Uhrzeit)
 - 180er-Zähler und 180er-Einträge mit Datum und Uhrzeit
 - eigene Meilensteine (persönliche Ziele)
+- Cricket-Spiele (Marks, Legs, MPR mit Datum und Uhrzeit)
 - X01-Spiele (Aufnahmen, Legs, Average und weitere Spielstatistik mit Datum und Uhrzeit)
 - Trainingsergebnisse (Spiel, Ergebnis, Treffer, Datum und Uhrzeit)
 - Profileinstellungen (Anzeigename, gewählter Avatar)
@@ -105,6 +106,8 @@ Leave26 verwendet **kein** Firebase Analytics, kein Google Analytics, keine Werb
 ## 6. Weitergabe von Daten
 
 Deine Daten werden weder verkauft noch vermietet noch für eigene Zwecke an Dritte weitergegeben.
+
+Bei *Turnier am PC* läuft das Ergebnis eines Spiels über den öffentlichen Nachrichtendienst **ntfy.sh** an den Turnier-Planer zurück (siehe 3.5 und 3.6). Abrufbar ist es nur mit dem Code des Turniers; ntfy.sh speichert es nur kurz zwischen.
 
 Andere Nutzer sehen von dir nur, was du selbst freigibst: Hast du einen Spielernamen festgelegt und eine Freundschaft bestätigt, sieht dieser Freund dein öffentliches Profil (siehe 3.4). Du kannst Freunde jederzeit entfernen; danach sehen sie dein Profil nicht mehr. Unangemessene Namen oder Verhalten kannst du in der App melden oder an **leave26@gmail.com** schreiben.
 

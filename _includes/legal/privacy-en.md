@@ -12,7 +12,7 @@ The developer of Leave26 is responsible for the processing of your data:
 
 ## 2. Summary
 
-- You sign in with your **Google account**. Leave26 does not offer its own passwords.
+- You sign in with your **Google account**. Leave26 does not offer its own passwords. You can also use the app **without an account**; your data then stays on your device only.
 - Your dart progress (checkouts, history, 180s, own milestones, X01 games, training, profile) is stored in your **personal cloud account** so it is available on all your devices.
 - Leave26 uses **no advertising, no analytics and no tracking**.
 - Your data is **not sold** and not shared with advertisers or other third parties.
@@ -39,6 +39,7 @@ Your first name may be used once as the default display name in your Leave26 pro
 - checkout history entries (checkout number, route, date and time)
 - 180 counter and 180 entries with date and time
 - own milestones (personal goals)
+- Cricket games (marks, legs, MPR with date and time)
 - X01 games (visits, legs, average and other match statistics with date and time)
 - training results (game, result, hits, date and time)
 - profile settings (display name, chosen avatar)
@@ -119,6 +120,8 @@ Leave26 does **not** use Firebase Analytics, Google Analytics, advertising SDKs 
 ## 6. Sharing of Data
 
 Your data is not sold, rented or shared with third parties for their own purposes.
+
+With *Tournament on the PC*, the result of a match is sent back to the tournament planner via the public messaging service **ntfy.sh** (see 3.5 and 3.6). It can only be retrieved with the tournament's code; ntfy.sh stores it only briefly.
 
 Other users only see what you choose to share: if you set a player name and confirm a friendship, that friend can see your public profile (see 3.4). You can remove friends at any time; they then no longer see your profile. You can report inappropriate names or behaviour in the app or by email to **leave26@gmail.com**.
 
