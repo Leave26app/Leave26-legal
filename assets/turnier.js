@@ -113,7 +113,7 @@ var EN = {
   "Gerade ist kein Spiel offen, auf das gewettet werden kann.": "No match open for betting right now.",
   "Quoten aus Average und Leg-Differenz im Turnier. Ohne Daten gilt 50:50.": "Odds from average and leg difference in this tournament. Without data it is 50:50.",
   "Wette löschen": "Delete bet", "Pause": "Resting", "Wetten vom Handy": "Bets from phones", "Handy-Wetten starten": "Start phone betting", "verbunden": "connected", "verbinde …": "connecting …",
-  "Jeder öffnet einen Link auf seinem Handy und wettet selbst. Die Wetten landen automatisch hier. Läuft über den kostenlosen Dienst ntfy.sh, solange diese Seite offen ist.": "Everyone opens a link on their phone and bets themselves. Bets arrive here automatically. Runs via the free service ntfy.sh while this page is open.",
+  "Jeder öffnet einen Link auf seinem Handy und wettet selbst. Die Wetten landen automatisch hier. Das funktioniert, solange diese Seite offen ist.": "Everyone opens a link on their phone and bets themselves. Bets arrive here automatically. This works while this page is open.",
   "Link in die WhatsApp-Gruppe schicken. Wetten kommen automatisch hier an, solange diese Seite offen ist.": "Send the link to your WhatsApp group. Bets arrive here automatically while this page is open.",
   "Link teilen": "Share link", "Beenden": "Stop", "Link kopiert.": "Link copied.", "Wer bist du?": "Who are you?", "Das Turnier ist vorbei.": "The tournament is over.",
   "Du spielst selbst – keine Wette möglich.": "You are playing – no bet possible.", "Wetten nur für Ausgeschiedene.": "Only eliminated players can bet.", "Genaues Ergebnis": "Exact score",
@@ -136,7 +136,7 @@ var EN = {
   "Legs gesamt eintragen (freiwillig), dann zählt bei Gleichstand die Leg-Differenz.": "Enter total legs (optional); the leg difference then breaks ties.",
   "Spiele per Handy": "Matches by phone",
   "Spiele per Handy starten": "Start matches by phone",
-  "Spieler öffnen das Turnier in der Leave26-App, spielen ihr Spiel im Zähler und das Ergebnis landet automatisch hier – mit Average, 180ern und höchstem Finish. Läuft über den kostenlosen Dienst ntfy.sh, solange diese Seite offen ist.": "Players open the tournament in the Leave26 app, play their match in the scorer and the result lands here automatically – with average, 180s and highest finish. Runs via the free service ntfy.sh while this page is open.",
+  "Spieler öffnen das Turnier in der Leave26-App, spielen ihr Spiel im Zähler und das Ergebnis landet automatisch hier – mit Average, 180ern und höchstem Finish. Das funktioniert, solange diese Seite offen ist.": "Players open the tournament in the Leave26 app, play their match in the scorer and the result lands here automatically – with average, 180s and highest finish. This works while this page is open.",
   "QR-Code mit dem Handy scannen oder in der App unter Spielen › Turnier › „Turnier am PC“ den Code eingeben:": "Scan the QR code with your phone or enter the code in the app under Play › Tournament › “Tournament on PC”:",
   "Link kopiert": "Link copied",
   "vom Handy eingetragen": "entered from a phone",
@@ -1544,7 +1544,7 @@ function softRender() {
 }
 root.addEventListener("focusout", function () { setTimeout(function () { if (UI.later && !(document.activeElement && root.contains(document.activeElement) && /^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement.tagName))) { UI.later = false; render(); } }, 50); });
 function liveCard() {
-  if (!S.live) return '<div class="card"><h2>📱 ' + t("Wetten vom Handy") + '</h2><p class="mu">' + t("Jeder öffnet einen Link auf seinem Handy und wettet selbst. Die Wetten landen automatisch hier. Läuft über den kostenlosen Dienst ntfy.sh, solange diese Seite offen ist.") + '</p><button class="b p" data-do="liveon">📱 ' + t("Handy-Wetten starten") + "</button></div>";
+  if (!S.live) return '<div class="card"><h2>📱 ' + t("Wetten vom Handy") + '</h2><p class="mu">' + t("Jeder öffnet einen Link auf seinem Handy und wettet selbst. Die Wetten landen automatisch hier. Das funktioniert, solange diese Seite offen ist.") + '</p><button class="b p" data-do="liveon">📱 ' + t("Handy-Wetten starten") + "</button></div>";
   var u = liveUrl();
   return '<div class="card"><h2>📱 ' + t("Wetten vom Handy") + ' <span class="mu">· ' + (UI.esOk ? '<span class="w">● ' + t("verbunden") + "</span>" : t("verbinde …")) + "</span></h2>" +
     '<p class="mu">' + t("Link in die WhatsApp-Gruppe schicken. Wetten kommen automatisch hier an, solange diese Seite offen ist.") + "</p>" +
@@ -1647,7 +1647,7 @@ function playQr(el) {
   document.head.appendChild(sc);
 }
 function playCard() {
-  if (!S.pid) return '<div class="card"><h2>📱 ' + t("Spiele per Handy") + '</h2><p class="mu">' + t("Spieler öffnen das Turnier in der Leave26-App, spielen ihr Spiel im Zähler und das Ergebnis landet automatisch hier – mit Average, 180ern und höchstem Finish. Läuft über den kostenlosen Dienst ntfy.sh, solange diese Seite offen ist.") + '</p><button class="b p" data-do="playon">📱 ' + t("Spiele per Handy starten") + "</button></div>";
+  if (!S.pid) return '<div class="card"><h2>📱 ' + t("Spiele per Handy") + '</h2><p class="mu">' + t("Spieler öffnen das Turnier in der Leave26-App, spielen ihr Spiel im Zähler und das Ergebnis landet automatisch hier – mit Average, 180ern und höchstem Finish. Das funktioniert, solange diese Seite offen ist.") + '</p><button class="b p" data-do="playon">📱 ' + t("Spiele per Handy starten") + "</button></div>";
   return '<div class="card playcard"><h2>📱 ' + t("Spiele per Handy") + ' <span class="mu">· ' + (UI.pesOk ? '<span class="w">● ' + t("verbunden") + "</span>" : t("verbinde …")) + "</span></h2>" +
     '<div class="playrow"><div id="tp-qr" class="qr"></div><div><p class="mu">' + t("QR-Code mit dem Handy scannen oder in der App unter Spielen › Turnier › „Turnier am PC“ den Code eingeben:") + '</p><div class="pcode">' + esc(S.pid) + "</div>" +
     '<div class="row"><button class="b p" data-do="playshare">📤 ' + t("Link teilen") + '</button><button class="b" data-do="playoff">' + t("Beenden") + "</button></div></div></div>" +
