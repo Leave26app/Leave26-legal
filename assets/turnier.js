@@ -1506,29 +1506,35 @@ function livePush(force) {
   if (!force && key === UI.lpKey && now - (UI.lpAt || 0) < 600000) return;   // unverändert: alle 10 Min. trotzdem einmal senden
   if (now - (UI.lpAt || 0) < 1500) { clearTimeout(UI.lpT); UI.lpT = setTimeout(function () { livePush(force); }, 1600); return; }
   UI.lpKey = key; UI.lpAt = now;
-  try { fetch(NTFY + "l26-" + S.live + "-s", { method: "POST", body: s }).then(function (r) { UI.lpOk = r.ok; }, function () { UI.lpOk = false; }); } catch (e) {}
+  // Stand für die Handys über Firestore (ntfy.sh nimmt aus dem Browser nichts mehr an)
+  var fail = function (e) { if (e) console.warn("Wetten: Stand nicht gesendet", e); UI.lpOk = false; UI.lpKey = null; clearTimeout(UI.lpR); UI.lpR = setTimeout(function () { livePush(); }, 20000); };
+  playDb().then(function (F) { return F.fs.setDoc(F.fs.doc(F.db, "bet", S.live), { d: s, u: F.fs.serverTimestamp() }); })
+    .then(function () { UI.lpOk = true; }, fail);
 }
 function liveListen() {
-  if (!liveOn()) { if (UI.es) { UI.es.close(); UI.es = null; } return; }
+  if (!liveOn()) { if (UI.es) { UI.es(); UI.es = null; } return; }
   if (UI.es && UI.esFor === S.live) return;
-  if (UI.es) UI.es.close();
-  var es; try { es = new EventSource(NTFY + "l26-" + S.live + "-b/sse?since=" + encodeURIComponent(S.liveSince || "all")); } catch (e) { return; }
-  UI.es = es; UI.esFor = S.live;
-  es.onopen = function () { if (!UI.esOk) { UI.esOk = true; if (S.tab === "w" && !UI.tv) softRender(); } };
-  es.onmessage = function (ev) {
-    var d; try { d = JSON.parse(ev.data); } catch (e) { return; }
-    if (d.event && d.event !== "message") return;
-    if (d.id) S.liveSince = d.id;
-    var b; try { b = JSON.parse(d.message); } catch (e) { save(); return; }
-    if (!b || b.t !== "bet" || !b.n) { save(); return; }
-    S.liveSeen = S.liveSeen || {};
-    if (S.liveSeen[b.n]) { save(); return; }
-    S.liveSeen[b.n] = 1;
-    dirty(); var err = addBet(String(b.m), +b.by, String(b.pick || ""), b.stake, b.n);
-    if (err) { S.liveRej = S.liveRej || {}; S.liveRej[b.n] = err; var ks = Object.keys(S.liveRej); if (ks.length > 12) delete S.liveRej[ks[0]]; }
-    dirty(); save(); softRender();
-  };
-  es.onerror = function () { UI.esOk = false; es.close(); if (UI.es === es) UI.es = null; setTimeout(function () { liveListen(); }, 3000); };
+  if (UI.es) { UI.es(); UI.es = null; }
+  var live = S.live; UI.esFor = live; UI.es = function () {};
+  playDb().then(function (F) {
+    if (UI.esFor !== live) return;
+    var off = F.fs.onSnapshot(F.fs.collection(F.db, "bet", live, "b"), function (snap) {
+      if (!UI.esOk) { UI.esOk = true; if (S.tab === "w" && !UI.tv) softRender(); }
+      var changed = false;
+      snap.docChanges().forEach(function (ch) {
+        if (ch.type !== "added") return;
+        var b; try { b = JSON.parse(ch.doc.data().d); } catch (e) { return; }
+        if (!b || b.t !== "bet" || !b.n) return;
+        S.liveSeen = S.liveSeen || {};
+        if (S.liveSeen[b.n]) return;
+        S.liveSeen[b.n] = 1; changed = true;
+        dirty(); var err = addBet(String(b.m), +b.by, String(b.pick || ""), b.stake, b.n);
+        if (err) { S.liveRej = S.liveRej || {}; S.liveRej[b.n] = err; var ks = Object.keys(S.liveRej); if (ks.length > 12) delete S.liveRej[ks[0]]; }
+      });
+      if (changed) { dirty(); save(); softRender(); }
+    }, function (e) { console.warn("Wetten: Empfang unterbrochen", e); UI.esOk = false; if (UI.es) { UI.es = null; setTimeout(liveListen, 5000); } });
+    UI.es = function () { off(); };
+  }, function () { UI.es = null; setTimeout(liveListen, 5000); });
 }
 // Nicht neu zeichnen, während jemand gerade ein Ergebnis eintippt
 function softRender() {
@@ -1714,22 +1720,20 @@ function guest(id) {
       var pk = G.pick[m], mt = G.st.m.filter(function (x) { return x.i === m; })[0]; if (!pk || !mt) return;
       var n = liveId(), txt = pk.charAt(0) === "w" ? t("Sieg") + " " + strip(name(pk === "w0" ? mt.a : mt.b)) : strip(name(mt.a)) + " " + pk.slice(1) + " " + strip(name(mt.b));
       G.pend[n] = { txt: txt, stake: +v, at: Date.now() }; G.pick[m] = null; G.last = ""; keep();
-      fetch(NTFY + "l26-" + id + "-b", { method: "POST", body: JSON.stringify({ t: "bet", n: n, by: G.me, m: m, pick: pk, stake: +v }) })
-        .then(function (r) { if (!r.ok) throw 0; }).catch(function () { delete G.pend[n]; G.last = t("Senden fehlgeschlagen – bitte nochmal."); keep(); draw(); });
+      var body = JSON.stringify({ t: "bet", n: n, by: G.me, m: m, pick: pk, stake: +v });
+      playDb().then(function (F) { return F.fs.setDoc(F.fs.doc(F.db, "bet", id, "b", n), { d: body, u: F.fs.serverTimestamp() }); })
+        .catch(function () { delete G.pend[n]; G.last = t("Senden fehlgeschlagen – bitte nochmal."); keep(); draw(); });
     }
     draw();
   });
-  var since = "15m";
   function listen() {
-    var es; try { es = new EventSource(NTFY + "l26-" + id + "-s/sse?since=" + encodeURIComponent(since)); } catch (e) { return; }
-    es.onopen = function () { G.ok = true; if (!G.st) setTimeout(draw, 2500); };
-    es.onmessage = function (ev) {
-      var d; try { d = JSON.parse(ev.data); } catch (e) { return; }
-      if (d.event && d.event !== "message") return;
-      if (d.id) since = d.id;
-      try { var s = JSON.parse(d.message); if (s && s.v === 1 && (!G.st || s.ts >= G.st.ts)) { G.st = s; draw(); } } catch (e) {}
-    };
-    es.onerror = function () { es.close(); G.ok = false; setTimeout(listen, 3000); };
+    playDb().then(function (F) {
+      F.fs.onSnapshot(F.fs.doc(F.db, "bet", id), function (snap) {
+        if (!G.ok) { G.ok = true; if (!G.st) setTimeout(draw, 2500); }
+        var d = snap.data(); if (!d || typeof d.d !== "string") return;
+        try { var s = JSON.parse(d.d); if (s && s.v === 1 && (!G.st || s.ts >= G.st.ts)) { G.st = s; draw(); } } catch (e) {}
+      }, function () { G.ok = false; setTimeout(listen, 5000); });
+    }, function () { G.ok = false; setTimeout(listen, 5000); });
   }
   draw(); listen();
 }
