@@ -42,6 +42,7 @@ Your first name may be used once as the default display name in your Leave26 pro
 - X01 games (visits, legs, average and other match statistics with date and time)
 - training results (game, result, hits, date and time)
 - profile settings (display name, chosen avatar)
+- tournaments you create in the app (see 3.6)
 
 ### 3.3 Technical data
 
@@ -63,7 +64,7 @@ For requests we store who requested whom, the status (pending or accepted) and b
 
 The website **leave26app.github.io/Leave26-legal** is hosted on **GitHub Pages** (GitHub Inc.). When you visit it, GitHub processes technical data such as IP address, browser and time to deliver and secure the site. Fonts are served from the site itself; there is no advertising, no analytics and no tracking cookies.
 
-**Tournament planner:** Your tournament (player names, results, settings) is stored only in your browser's storage (localStorage), not on our servers. If you use *bets from the phone*, the bets entered (name, match, stake in sips) are sent via the free service **ntfy.sh** to the organiser's browser. ntfy.sh only caches these messages briefly.
+**Tournament planner:** Your tournament (player names, results, settings) is stored only in your browser's storage (localStorage), not on our servers. If you use *bets from the phone*, the bets entered (name, match, stake in sips) are sent via the free service **ntfy.sh** to the organiser's browser. ntfy.sh only caches these messages briefly. The same applies to *matches on the phone*: the planner sends the tournament state (tournament name, player names, pairings) via ntfy.sh to the Leave26 app, and the app sends the result of the match played (legs, average, 180s, highest finish) back the same way. The channel can only be reached with a random code that the organiser shares. For the QR code the page loads a small library from **jsDelivr** (cdn.jsdelivr.net).
 
 **Prediction game:** So that all players see the same round, the prediction game stores in **Cloud Firestore** (see section 5):
 
@@ -80,6 +81,12 @@ So that you land in your round on any device after signing in, we store a list o
 The prediction game is free. There are no stakes and no prizes on the site. Odds are only used for scoring.
 
 ---
+
+### 3.6 Tournaments in the app
+
+Tournaments you create in the app (name, player names, format, results, bets in sips) are stored on your device and, if you are signed in, in your account in **Cloud Firestore** (see section 5) so they are available on all your devices. Only you can read and change them. You enter the players' names yourself; a nickname is enough.
+
+If you open a match from the website's tournament planner with *Tournament on the PC*, the app fetches the tournament state via **ntfy.sh** and sends the result of your match back there (see 3.5). ntfy.sh only caches these messages briefly.
 
 ## 4. Purposes and Legal Basis
 

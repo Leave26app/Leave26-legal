@@ -36,6 +36,7 @@ Dein Vorname kann einmalig als Standard-Anzeigename in deinem Leave26-Profil ver
 - X01-Spiele (Aufnahmen, Legs, Average und weitere Spielstatistik mit Datum und Uhrzeit)
 - Trainingsergebnisse (Spiel, Ergebnis, Treffer, Datum und Uhrzeit)
 - Profileinstellungen (Anzeigename, gewählter Avatar)
+- Turniere, die du in der App anlegst (siehe 3.6)
 
 ### 3.3 Technische Daten
 
@@ -55,7 +56,7 @@ Für Anfragen speichern wir, wer wen angefragt hat, den Status (offen oder angen
 
 Die Webseite **leave26app.github.io/Leave26-legal** wird über **GitHub Pages** (GitHub Inc.) bereitgestellt. Beim Aufruf bearbeitet GitHub technische Daten wie IP-Adresse, Browser und Zeitpunkt, um die Seite auszuliefern und abzusichern. Die Schriften liegen auf der Seite selbst; es gibt keine Werbung, keine Analyse-Tools und keine Cookies zu Tracking-Zwecken.
 
-**Turnier-Planer:** Dein Turnier (Spielernamen, Ergebnisse, Einstellungen) wird nur im Speicher deines Browsers (localStorage) abgelegt, nicht auf unseren Servern. Nutzt du die Funktion *Wetten vom Handy*, werden die eingegebenen Wetten (Name, Spiel, Einsatz in Schlucken) über den kostenlosen Dienst **ntfy.sh** an den Browser des Turnierleiters übermittelt. ntfy.sh speichert diese Nachrichten nur kurz zwischen.
+**Turnier-Planer:** Dein Turnier (Spielernamen, Ergebnisse, Einstellungen) wird nur im Speicher deines Browsers (localStorage) abgelegt, nicht auf unseren Servern. Nutzt du die Funktion *Wetten vom Handy*, werden die eingegebenen Wetten (Name, Spiel, Einsatz in Schlucken) über den kostenlosen Dienst **ntfy.sh** an den Browser des Turnierleiters übermittelt. ntfy.sh speichert diese Nachrichten nur kurz zwischen. Dasselbe gilt für *Spiele aufs Handy*: Der Planer schickt den Spielstand (Turniername, Spielernamen, Paarungen) über ntfy.sh an die Leave26-App, und die App schickt das Ergebnis des gespielten Spiels (Legs, Average, 180er, höchstes Finish) auf demselben Weg zurück. Der Kanal ist nur über einen zufälligen Code erreichbar, den der Turnierleiter weitergibt. Für den QR-Code lädt die Seite eine kleine Programmbibliothek von **jsDelivr** (cdn.jsdelivr.net).
 
 **Tippspiel:** Damit alle Mitspieler dieselbe Tipprunde sehen, speichert das Tippspiel in **Cloud Firestore** (siehe Abschnitt 5):
 
@@ -70,6 +71,12 @@ Damit du nach der Anmeldung auf jedem Gerät direkt in deiner Tipprunde bist, sp
 **Profilseite:** Bist du angemeldet, zeigt die Seite */profil/* dein öffentliches Profil aus der App (siehe 3.4) und deine Tipprunden. Nur du siehst diese Seite mit deinen Daten. Installierst du das Tippspiel als Web-App auf dem Startbildschirm, werden dabei keine zusätzlichen Daten erhoben.
 
 Das Tippspiel ist kostenlos. Es gibt keinen Geldeinsatz und keine Preise über die Seite. Quoten dienen nur der Punktewertung.
+
+### 3.6 Turniere in der App
+
+Turniere, die du in der App anlegst (Name, Spielernamen, Format, Ergebnisse, Wetten in Schlucken), werden auf deinem Gerät gespeichert und, wenn du angemeldet bist, in deinem Konto in **Cloud Firestore** (siehe Abschnitt 5), damit sie auf allen deinen Geräten verfügbar sind. Nur du kannst sie lesen und ändern. Die Namen der Mitspieler gibst du selbst ein; ein Spitzname genügt.
+
+Öffnest du mit *Turnier am PC* ein Spiel aus dem Turnier-Planer der Webseite, holt die App den Spielstand über **ntfy.sh** und schickt das Ergebnis deines Spiels dorthin zurück (siehe 3.5). ntfy.sh speichert diese Nachrichten nur kurz zwischen.
 
 ## 4. Zwecke und Rechtsgrundlage
 
