@@ -1571,12 +1571,15 @@ function playPayload() {
 }
 function playPush(force) {
   if (!playOn()) return;
-  var s = playPayload(), key = s.replace(/"ts":\d+,/, ""), now = Date.now();
+  var s = playPayload(), key = S.pid + s.replace(/"ts":\d+,/, ""), now = Date.now();
   if (!force && key === UI.ppKey && now - (UI.ppAt || 0) < 300000) return;   // unverändert: alle 5 Min. trotzdem einmal senden
   if (now - (UI.ppAt || 0) < 1500) { clearTimeout(UI.ppT); UI.ppT = setTimeout(function () { playPush(force); }, 1600); return; }
   UI.ppKey = key; UI.ppAt = now;
-  try { fetch(playTopic("s"), { method: "POST", body: s }).then(function (r) { UI.ppOk = r.ok; }, function () { UI.ppOk = false; }); } catch (e) {}
+  var fail = function () { UI.ppOk = false; UI.ppKey = null; clearTimeout(UI.ppR); UI.ppR = setTimeout(function () { playPush(); }, 20000); };
+  try { fetch(playTopic("s"), { method: "POST", body: s }).then(function (r) { UI.ppOk = r.ok; if (!r.ok) fail(); }, fail); } catch (e) { fail(); }
 }
+// Stand regelmässig erneut prüfen (sendet nur bei Änderung oder alle 5 Min.)
+setInterval(function () { if (playOn()) playPush(); }, 60000);
 function playResult(d) {
   if (!d || d.t !== "res" || !d.n) return;
   S.pidSeen = S.pidSeen || {};
