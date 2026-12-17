@@ -94,11 +94,11 @@ Rechtsgrundlage (soweit die EU-DSGVO gilt): Erfüllung des Vertrags mit dir (Art
 Leave26 nutzt **Google Firebase** von Google Ireland Limited / Google LLC als Auftragsbearbeiter:
 
 - **Firebase Authentication**: Anmeldung mit Google in der App und im Tippspiel der Webseite
-- **Cloud Firestore**: Speicherung deiner App-Daten und der Tipprunden; unsere Datenbank liegt in **Zürich, Schweiz (europe-west6)**
+- **Cloud Firestore**: Speicherung deiner App-Daten, der Tipprunden und der Spielstände von *Spiele per Handy*; unsere Datenbank liegt in **Zürich, Schweiz (europe-west6)**
 
 Google kann Daten auch in anderen Ländern bearbeiten, einschliesslich der USA. Solche Übermittlungen stützen sich auf geeignete Garantien (z. B. das EU-U.S. und das Swiss-U.S. Data Privacy Framework und/oder Standardvertragsklauseln). Mehr dazu: [Datenschutz und Sicherheit bei Firebase](https://firebase.google.com/support/privacy).
 
-Für die Anmeldung, das Profil und das Tippspiel lädt die Webseite die Firebase-Programmbibliothek von Servern von Google (gstatic.com). Das geschieht nur auf der Profilseite, im Tippspiel und, wenn du angemeldet bist, auf den übrigen Seiten für den Profil-Knopf oben rechts.
+Für die Anmeldung, das Profil und das Tippspiel lädt die Webseite die Firebase-Programmbibliothek von Servern von Google (gstatic.com). Das geschieht nur auf der Profilseite, im Tippspiel, im Turnier-Planer bei *Spiele per Handy* und, wenn du angemeldet bist, auf den übrigen Seiten für den Profil-Knopf oben rechts.
 
 Leave26 verwendet **kein** Firebase Analytics, kein Google Analytics, keine Werbe-SDKs und keine anderen Tracking-Dienste.
 

@@ -110,7 +110,7 @@ Leave26 uses **Google Firebase**, provided by Google Ireland Limited / Google LL
 
 Google may process data in other countries, including the USA. Such transfers are based on appropriate safeguards (e.g. the EU-U.S. and Swiss-U.S. Data Privacy Framework and/or standard contractual clauses). More information: [Firebase privacy and security](https://firebase.google.com/support/privacy).
 
-For sign-in, the profile and the prediction game, the website loads the Firebase library from Google servers (gstatic.com). This only happens on the profile page, in the prediction game and, if you are signed in, on the other pages for the profile button at the top right.
+For sign-in, the profile and the prediction game, the website loads the Firebase library from Google servers (gstatic.com). This only happens on the profile page, in the prediction game, in the tournament planner with *matches on the phone* and, if you are signed in, on the other pages for the profile button at the top right.
 
 Leave26 does **not** use Firebase Analytics, Google Analytics, advertising SDKs or other tracking services.
 
