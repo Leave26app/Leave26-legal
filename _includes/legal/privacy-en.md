@@ -64,7 +64,7 @@ For requests we store who requested whom, the status (pending or accepted) and b
 
 The website **leave26app.github.io/Leave26-legal** is hosted on **GitHub Pages** (GitHub Inc.). When you visit it, GitHub processes technical data such as IP address, browser and time to deliver and secure the site. Fonts are served from the site itself; there is no advertising, no analytics and no tracking cookies.
 
-**Tournament planner:** Your tournament (player names, results, settings) is stored only in your browser's storage (localStorage), not on our servers. If you use *bets from the phone*, the bets entered (name, match, stake in sips) are sent via the free service **ntfy.sh** to the organiser's browser. ntfy.sh only caches these messages briefly. The same applies to *matches on the phone*: the planner sends the tournament state (tournament name, player names, pairings) via ntfy.sh to the Leave26 app, and the app sends the result of the match played (legs, average, 180s, highest finish) back the same way. The channel can only be reached with a random code that the organiser shares. For the QR code the page loads a small library from **jsDelivr** (cdn.jsdelivr.net).
+**Tournament planner:** Your tournament (player names, results, settings) is stored only in your browser's storage (localStorage), not on our servers. If you use *bets from the phone*, the bets entered (name, match, stake in sips) are sent via the free service **ntfy.sh** to the organiser's browser. ntfy.sh only caches these messages briefly. With *matches on the phone*, the planner stores the tournament state (tournament name, player names, pairings) under a random code in **Cloud Firestore** (see section 5), without sign-in and not linked to any account; the Leave26 app reads it there with this code. The app sends the result of the match played (legs, average, 180s, highest finish) back via ntfy.sh. Both can only be reached with the code the organiser shares. For this the page loads the Firebase library from Google (gstatic.com). For the QR code the page loads a small library from **jsDelivr** (cdn.jsdelivr.net).
 
 **Prediction game:** So that all players see the same round, the prediction game stores in **Cloud Firestore** (see section 5):
 
@@ -86,7 +86,7 @@ The prediction game is free. There are no stakes and no prizes on the site. Odds
 
 Tournaments you create in the app (name, player names, format, results, bets in sips) are stored on your device and, if you are signed in, in your account in **Cloud Firestore** (see section 5) so they are available on all your devices. Only you can read and change them. You enter the players' names yourself; a nickname is enough.
 
-If you open a match from the website's tournament planner with *Tournament on the PC*, the app fetches the tournament state via **ntfy.sh** and sends the result of your match back there (see 3.5). ntfy.sh only caches these messages briefly.
+If you open a match from the website's tournament planner with *Tournament on the PC*, the app fetches the tournament state from Cloud Firestore and sends the result of your match back via **ntfy.sh** (see 3.5). ntfy.sh only caches these messages briefly.
 
 ## 4. Purposes and Legal Basis
 

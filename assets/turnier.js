@@ -1575,8 +1575,18 @@ function playPush(force) {
   if (!force && key === UI.ppKey && now - (UI.ppAt || 0) < 300000) return;   // unverändert: alle 5 Min. trotzdem einmal senden
   if (now - (UI.ppAt || 0) < 1500) { clearTimeout(UI.ppT); UI.ppT = setTimeout(function () { playPush(force); }, 1600); return; }
   UI.ppKey = key; UI.ppAt = now;
-  var fail = function () { UI.ppOk = false; UI.ppKey = null; clearTimeout(UI.ppR); UI.ppR = setTimeout(function () { playPush(); }, 20000); };
-  try { fetch(playTopic("s"), { method: "POST", body: s }).then(function (r) { UI.ppOk = r.ok; if (!r.ok) fail(); }, fail); } catch (e) { fail(); }
+  var fail = function (e) { if (e) console.warn("Turnier am PC: Stand nicht gesendet", e); UI.ppOk = false; UI.ppKey = null; clearTimeout(UI.ppR); UI.ppR = setTimeout(function () { playPush(); }, 20000); };
+  // ntfy.sh nimmt aus dem Browser (fremde Webseite) keine Nachrichten mehr an (403),
+  // deshalb geht der Stand über Firestore (play/{code}); die App liest ihn dort.
+  // Ergebnisse vom Handy kommen weiter über ntfy.sh (die App darf senden, der Browser nur empfangen).
+  playDb().then(function (F) {
+    return F.fs.setDoc(F.fs.doc(F.db, "play", String(S.pid).toLowerCase()), { d: s, u: F.fs.serverTimestamp() });
+  }).then(function () { UI.ppOk = true; }, fail);
+}
+function playDb() {
+  if (!UI.ppDb) UI.ppDb = import(location.pathname.replace(/\/turnier\/?.*$/, "") + "/assets/l26-auth.js").then(function (m) { return m.firebase(); });
+  UI.ppDb.catch(function () { UI.ppDb = null; });
+  return UI.ppDb;
 }
 // Stand regelmässig erneut prüfen (sendet nur bei Änderung oder alle 5 Min.)
 setInterval(function () { if (playOn()) playPush(); }, 60000);
