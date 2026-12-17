@@ -1558,7 +1558,7 @@ function liveCard() {
    (Spiel noch offen? richtige Spieler?) und trägt es ein wie von Hand. */
 function playCode() { var c = "ABCDEFGHJKMNPQRSTUVWXYZ23456789", s = ""; for (var i = 0; i < 6; i++) s += c.charAt(Math.floor(Math.random() * c.length)); return s; }
 function playTopic(sfx) { return NTFY + "l26p-" + String(S.pid).toLowerCase() + "-" + sfx; }
-function playUrl() { return location.origin + location.pathname + "?spiel=" + S.pid; }
+function playUrl() { return location.origin + location.pathname.replace(/\/turnier\/?$/, "") + "/spiel/?c=" + S.pid; }
 function playOn() { return !!(S.pid && S.started); }
 function playPayload() {
   var open = B().list.filter(function (m) { var r = resolve(m.id), p = players(m.id); return r.playable && p[0] != null && p[1] != null && !fix2(m.st); });

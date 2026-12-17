@@ -1,0 +1,21 @@
+---
+layout: default
+title: Tournament match
+title_de: Turnierspiel
+description: Turnierspiel in der Leave26-App öffnen.
+permalink: /spiel/
+---
+<div style="max-width:560px;margin:0 auto;padding:64px 20px;text-align:center">
+  <p class="mu">Turnierspiel wird geöffnet …</p>
+  <p><a id="go" class="b p" href="{{ '/turnier/' | relative_url }}">Weiter</a></p>
+</div>
+<script>
+// QR-Code „Spiele per Handy“: Mit installierter App öffnet Android diesen Link direkt
+// in Leave26. Ohne App landet man hier und kommt auf die Seite mit Play-Store-Knopf.
+(function () {
+  var c = (new URLSearchParams(location.search).get("c") || "").replace(/[^A-Za-z0-9]/g, "").slice(0, 8);
+  var url = "{{ '/turnier/' | relative_url }}" + (c ? "?spiel=" + encodeURIComponent(c) : "");
+  document.getElementById("go").href = url;
+  location.replace(url);
+})();
+</script>
