@@ -105,3 +105,8 @@
 .tt .dnh span{color:var(--ink-2,#b9bfd8);font-size:14px;white-space:nowrap}
 .tt .dnm{margin-top:6px;font-size:13px;color:var(--ink-2,#b9bfd8);display:flex;flex-wrap:wrap;gap:4px;align-items:center}
 .tt .dnm i{font-style:normal;padding:2px 8px;border-radius:999px;background:rgba(255,255,255,.07)}
+.tt .wa{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;border:1px solid rgba(245,158,11,.45);background:rgba(245,158,11,.08);border-radius:12px;padding:10px 12px;margin:10px 0;color:var(--ink)}
+.tt .sts{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:6px 0 10px}
+.tt .st{display:flex;flex-direction:column;gap:2px;border:1px solid var(--bd);border-radius:12px;padding:10px 12px}
+.tt .st b{font-size:22px}
+.tt .st span{font-size:13px}

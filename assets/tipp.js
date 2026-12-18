@@ -14,7 +14,7 @@ const WM = [
   { r: 6, name: "Halbfinale", first: 6 },
   { r: 7, name: "Finale", first: 7 },
 ];
-const PAGE_VERSION = "18.12. 14:15";
+const PAGE_VERSION = "18.12. 14:30";
 const DEFAULT_RULES = { exact: 1, exactCap: null, fallback: 1.5, champ: 10, sf: 3, nine: 3 };
 const NINE = [["0", "Keiner"], ["1", "Genau einer"], ["2+", "Zwei oder mehr"]];
 
@@ -186,6 +186,7 @@ function buildBracket(pairs) {
 const S = { playersLoaded: false, ovTips: {}, ovRound: null, rangRound: 0, store: null, code: null, group: null, matches: [], players: [], mine: {}, bonus: null, bonusAll: null, view: "tipp", filter: "open", openTips: {}, msg: "", preview: null, subs: [] };
 const root = () => $("#tt-view");
 const isAdmin = () => S.group && S.store && S.group.admin === S.store.uid;
+const isPlayer = () => !!(S.store && S.players.some((p) => p.uid === S.store.uid));
 const me = () => S.players.find((p) => p.uid === S.store.uid);
 const rules = () => ({ ...DEFAULT_RULES, ...(S.group?.rules || {}) });
 const started = (m) => m.locked || (m.start != null && m.start <= S.store.now());
@@ -380,8 +381,14 @@ function viewTipp() {
   const missing = open.filter((m) => !S.mine[m.id]).length;
   const byTime = (a, b) => (a.start ?? 9e15) - (b.start ?? 9e15) || a.round - b.round || a.no - b.no;
   let h = `<div class="seg">${[["open", `Offen (${open.length})`], ["live", `Läuft (${live.length})`], ["done", `Beendet (${done.length})`]].map(([k, t]) => `<button class="b sm ${S.filter === k ? "p" : ""}" data-act="filter" data-f="${k}">${t}</button>`).join("")}</div>`;
-  if (S.filter === "open" && missing) h += `<p class="wa">${missing} ${missing === 1 ? "Partie" : "Partien"} noch ohne Tipp.</p>`;
-  const show = { open: open.sort(byTime), live: live.sort(byTime), done }[S.filter];
+  if (missing && isPlayer()) {
+    const miss = open.filter((m) => !S.mine[m.id]).sort(byTime);
+    const next = miss.find((m) => m.start != null), nextN = next ? miss.filter((m) => m.start === next.start).length : 0;
+    h += `<div class="wa"><span>Dir ${missing === 1 ? "fehlt" : "fehlen"} noch <b>${missing} ${missing === 1 ? "Tipp" : "Tipps"}</b>.${next ? ` Nächster Tippschluss: <b>${fmtWhen(next.start)}</b>${nextN > 1 ? ` (${nextN} Partien)` : ""}.` : ""}</span>${S.filter === "open" && S.onlyMissing ? `<button class="b sm" data-act="onlymiss" data-v="0">Alle zeigen</button>` : `<button class="b sm p" data-act="onlymiss" data-v="1">Jetzt tippen</button>`}</div>`;
+  }
+  let openList = open.sort(byTime);
+  if (S.onlyMissing) { openList = openList.filter((m) => !S.mine[m.id]); if (!missing) S.onlyMissing = false; }
+  const show = { open: S.onlyMissing ? openList : open, live: live.sort(byTime), done }[S.filter];
   h += show.length ? `<div class="card">${show.map(matchCard).join("")}</div>` : `<div class="card"><p class="mu">Hier ist gerade nichts.</p></div>`;
   return h;
 }
@@ -419,7 +426,26 @@ function viewRang() {
   return `<div class="card"><h2>Rangliste</h2>
   <div class="seg"><button class="b sm ${r ? "" : "p"}" data-act="rround" data-r="0">Gesamt</button>${rounds.map((x) => `<button class="b sm ${r === x ? "p" : ""}" data-act="rround" data-r="${x}">${esc(roundOf(x).name)}</button>`).join("")}</div>
   <div class="sc"><table><thead><tr><th>#</th><th class="l">Name</th><th>Punkte</th><th>Sieger richtig</th><th>Exakt</th>${r ? "" : "<th>Zusatz</th>"}</tr></thead><tbody>${rows}</tbody></table></div>
-  <p class="mu">${r ? `Nur Partien der ${esc(roundOf(r).name)}, ohne Zusatzfragen.` : `Gleichstand: mehr exakte Ergebnisse liegt vorne.${hasPrev ? ` Pfeile: Veränderung durch die Partien vom ${dayLabel(ld)}` : ""}`}</p></div>`;
+  <p class="mu">${r ? `Nur Partien der ${esc(roundOf(r).name)}, ohne Zusatzfragen.` : `Gleichstand: mehr exakte Ergebnisse liegt vorne.${hasPrev ? ` Pfeile: Veränderung durch die Partien vom ${dayLabel(ld)}` : ""}`}</p></div>` + myStats(r);
+}
+/* Persönliche Bilanz (nur Anzeige, rechnet aus den gespeicherten Tipps) */
+function myStats(round = 0) {
+  const u = S.store?.uid; if (!u || !isPlayer()) return "";
+  const R = rules(); let n = 0, win = 0, exact = 0, pts = 0, best = null, fav = 0, under = 0, underWin = 0;
+  for (const m of S.matches) {
+    if (m.r1 == null || (round && m.round !== round)) continue;
+    const t = (m.tips || {})[u] || S.mine[m.id]; if (!t) continue;
+    const p = points(m, t, R); n++;
+    const pickFirst = t[0] > t[1], q = pickFirst ? m.o1 : m.o2, qo = pickFirst ? m.o2 : m.o1;
+    if (q != null && qo != null) { if (q > qo) under++; else fav++; }
+    if (p && p.win) { win++; pts += p.pts; if (p.exact) exact++; if (q != null && qo != null && q > qo) underWin++; if (!best || p.pts > best.pts) best = { pts: p.pts, m, t }; }
+  }
+  if (!n) return "";
+  const pc = (a, b) => (b ? Math.round((a / b) * 100) : 0);
+  const cell = (big, small) => `<div class="st"><b class="tn">${big}</b><span class="mu">${small}</span></div>`;
+  return `<div class="card"><h2>Deine Bilanz${round ? ` · ${esc(roundOf(round).name)}` : ""}</h2>
+  <div class="sts">${cell(`${win}/${n}`, `Sieger richtig (${pc(win, n)} %)`)}${cell(exact, `exakt (${pc(exact, n)} %)`)}${cell(fmtPts(pts / n), "Punkte pro Tipp")}${cell(`${underWin}/${under}`, "Aussenseiter-Tipps richtig")}</div>
+  ${best ? `<p class="mu">Bester Tipp: <b>+${fmtPts(best.pts)}</b> mit ${best.t.join(":")} bei ${esc(best.m.p1)} – ${esc(best.m.p2)} (${best.m.r1}:${best.m.r2}).</p>` : ""}</div>`;
 }
 
 /* Tippübersicht pro Spieltag: Mitspieler × begonnene Partien eines Tages */
@@ -782,7 +808,8 @@ async function act(e) {
     }
     else if (a === "signout") { await st.signOut(); localStorage.removeItem("l26-tipp-code"); location.href = location.pathname; return; }
     else if (a === "view") { S.view = t.dataset.v; render(); }
-    else if (a === "filter") { S.filter = t.dataset.f; render(); }
+    else if (a === "filter") { S.filter = t.dataset.f; S.onlyMissing = false; render(); }
+    else if (a === "onlymiss") { S.filter = "open"; S.onlyMissing = t.dataset.v === "1"; render(); window.scrollTo({ top: 0, behavior: "smooth" }); }
     else if (a === "open") { await openGroup(t.dataset.c); }
     else if (a === "go") { const c = $("#tt-code").value.trim().toUpperCase(); if (c) await openGroup(c); }
     else if (a === "create") {
