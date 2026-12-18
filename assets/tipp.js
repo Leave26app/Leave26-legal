@@ -14,7 +14,7 @@ const WM = [
   { r: 6, name: "Halbfinale", first: 6 },
   { r: 7, name: "Finale", first: 7 },
 ];
-const PAGE_VERSION = "18.12. 14:45";
+const PAGE_VERSION = "18.12. 15:00";
 const DEFAULT_RULES = { exact: 1, exactCap: null, fallback: 1.5, champ: 10, sf: 3, nine: 3 };
 const NINE = [["0", "Keiner"], ["1", "Genau einer"], ["2+", "Zwei oder mehr"]];
 
@@ -461,13 +461,21 @@ function viewOverview() {
   if (need.length && !S.ovLoading) { S.ovLoading = true; Promise.all(need.map((m) => S.store.listTips(S.code, m.id, tipSig(m)).then((t) => (S.ovTips[m.id] = t)).catch(() => (S.ovTips[m.id] = {})))).then(() => { S.ovLoading = false; render(); }); }
   const R = rules(), short = (n) => (n || "").split(" ").pop().slice(0, 10);
   const total = Object.fromEntries(standings(0).map((x) => [x.uid, x.pts]));
+  /* Mutiger Tipp: höchstens 20 % der Tipps (mind. 5 Tipps) haben diesen Sieger */
+  const braveSide = (m) => {
+    const ts = Object.values(m.tips || S.ovTips[m.id] || {}); if (ts.length < 5) return 0;
+    const n1 = ts.filter((t) => t[0] > t[1]).length, n2 = ts.length - n1, lim = ts.length * 0.2;
+    return n1 > 0 && n1 <= lim ? 1 : n2 > 0 && n2 <= lim ? 2 : 0;
+  };
+  const brave = Object.fromEntries(ms.map((m) => [m.id, braveSide(m)]));
   const cell = (m, p) => {
     const tips = m.tips || S.ovTips[m.id] || {}, t = tips[p.uid];
     if (!t) return { h: `<td class="mu">–</td>`, pts: 0 };
     const pp = m.r1 != null ? points(m, t, R) : null;
     const cls = !pp ? "" : pp.exact ? "ex" : pp.win ? "ok" : "no";
     const adm = m.byAdmin && m.byAdmin[p.uid] ? "*" : "";
-    return { h: `<td class="ov ${cls}"><b class="tn">${t.join(":")}${adm}</b>${pp && pp.pts ? `<br><small>+${fmtPts(Math.round(pp.pts * 10) / 10)}</small>` : ""}</td>`, pts: pp ? pp.pts : 0 };
+    const bv = brave[m.id] && (t[0] > t[1] ? 1 : 2) === brave[m.id];
+    return { h: `<td class="ov ${cls} ${bv ? "brave" : ""}"${bv ? ` title="Mutiger Tipp"` : ""}><b class="tn">${bv ? "🔥" : ""}${t.join(":")}${adm}</b>${pp && pp.pts ? `<br><small>+${fmtPts(Math.round(pp.pts * 10) / 10)}</small>` : ""}</td>`, pts: pp ? pp.pts : 0 };
   };
   const data = S.players.map((p) => { const cs = ms.map((m) => cell(m, p)); return { p, cs, day: cs.reduce((a, c) => a + c.pts, 0) }; })
     .sort((a, b) => b.day - a.day || (total[b.p.uid] || 0) - (total[a.p.uid] || 0) || a.p.name.localeCompare(b.p.name));
@@ -477,7 +485,7 @@ function viewOverview() {
   return `<div class="card"><h2>Tippübersicht</h2>
   <div class="seg">${days.map((x) => `<button class="b sm ${d === x ? "p" : ""}" data-act="ovday" data-d="${x}">${dayLabel(x)}</button>`).join("")}</div>
   <div class="sc"><table class="ovt"><thead><tr><th class="l nm">Name</th><th class="pk">Tag</th><th class="pk2">Gesamt</th>${head}</tr></thead><tbody>${rows}</tbody></table></div>
-  <p class="mu"><span class="lg ex">★ exakt</span> <span class="lg ok">Sieger richtig</span> <span class="lg no">falsch</span> · 🏆 Tagessieger · * vom Spielleiter nachgetragen. Tipps erscheinen erst ab Spielbeginn.</p></div>`;
+  <p class="mu"><span class="lg ex">★ exakt</span> <span class="lg ok">Sieger richtig</span> <span class="lg no">falsch</span> · 🏆 Tagessieger · 🔥 mutiger Tipp (höchstens jeder Fünfte tippt diesen Sieger) · * vom Spielleiter nachgetragen. Tipps erscheinen erst ab Spielbeginn.</p></div>`;
 }
 
 /* Tipp-Verteilung einer Partie (ab Spielbeginn) */
