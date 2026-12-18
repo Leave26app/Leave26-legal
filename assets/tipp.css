@@ -110,3 +110,10 @@
 .tt .st{display:flex;flex-direction:column;gap:2px;border:1px solid var(--bd);border-radius:12px;padding:10px 12px}
 .tt .st b{font-size:22px}
 .tt .st span{font-size:13px}
+.tt .bar.out{background:rgba(239,68,68,.10);border-radius:10px;padding:9px 10px;border-bottom-color:transparent}
+.tt .bar.out b{color:#f87171}
+.tt .bar.out .bm span{background:#ef4444}
+.tt .ko{font-size:11px;font-weight:600;color:#f87171;border:1px solid rgba(239,68,68,.5);border-radius:999px;padding:1px 7px;margin-left:4px;vertical-align:1px}
+.tt tr.pick{cursor:pointer}
+.tt tr.pick:hover td{background:rgba(255,255,255,.04)}
+.tt tr.sel td{background:rgba(0,200,245,.12)}

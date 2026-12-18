@@ -14,7 +14,7 @@ const WM = [
   { r: 6, name: "Halbfinale", first: 6 },
   { r: 7, name: "Finale", first: 7 },
 ];
-const PAGE_VERSION = "18.12. 14:30";
+const PAGE_VERSION = "18.12. 14:45";
 const DEFAULT_RULES = { exact: 1, exactCap: null, fallback: 1.5, champ: 10, sf: 3, nine: 3 };
 const NINE = [["0", "Keiner"], ["1", "Genau einer"], ["2+", "Zwei oder mehr"]];
 
@@ -422,28 +422,30 @@ function viewRang() {
   const ld = r ? null : lastResultDay(), prevR = ld ? ranks(standings(0, ld)) : null, hasPrev = prevR && S.matches.some((m) => m.r1 != null && m.start != null && dayKey(m.start) < ld);
   const nowR = ranks(t);
   const arrow = (u) => { if (!hasPrev) return ""; const d = prevR[u] - nowR[u]; return d > 0 ? `<span class="up">▲${d}</span>` : d < 0 ? `<span class="dn">▼${-d}</span>` : `<span class="mu">–</span>`; };
-  const rows = t.map((x) => `<tr class="${x.uid === S.store.uid ? "q" : ""}"><td>${nowR[x.uid]}.</td><td class="l">${esc(x.name)} ${arrow(x.uid)}</td><td><b>${fmtPts(x.pts)}</b></td><td>${x.win}</td><td>${x.exact}</td>${r ? "" : `<td>${x.bonus ? fmtPts(x.bonus) : "–"}</td>`}</tr>`).join("");
+  const sel = S.rangUser && t.some((x) => x.uid === S.rangUser) ? S.rangUser : null;
+  const rows = t.map((x) => `<tr class="pick ${x.uid === S.store.uid ? "q" : ""} ${x.uid === sel ? "sel" : ""}" data-act="rangu" data-u="${x.uid}"><td>${nowR[x.uid]}.</td><td class="l">${esc(x.name)} ${arrow(x.uid)}</td><td><b>${fmtPts(x.pts)}</b></td><td>${x.win}</td><td>${x.exact}</td>${r ? "" : `<td>${x.bonus ? fmtPts(x.bonus) : "–"}</td>`}</tr>`).join("");
   return `<div class="card"><h2>Rangliste</h2>
   <div class="seg"><button class="b sm ${r ? "" : "p"}" data-act="rround" data-r="0">Gesamt</button>${rounds.map((x) => `<button class="b sm ${r === x ? "p" : ""}" data-act="rround" data-r="${x}">${esc(roundOf(x).name)}</button>`).join("")}</div>
   <div class="sc"><table><thead><tr><th>#</th><th class="l">Name</th><th>Punkte</th><th>Sieger richtig</th><th>Exakt</th>${r ? "" : "<th>Zusatz</th>"}</tr></thead><tbody>${rows}</tbody></table></div>
-  <p class="mu">${r ? `Nur Partien der ${esc(roundOf(r).name)}, ohne Zusatzfragen.` : `Gleichstand: mehr exakte Ergebnisse liegt vorne.${hasPrev ? ` Pfeile: Veränderung durch die Partien vom ${dayLabel(ld)}` : ""}`}</p></div>` + myStats(r);
+  <p class="mu">${r ? `Nur Partien der ${esc(roundOf(r).name)}, ohne Zusatzfragen.` : `Gleichstand: mehr exakte Ergebnisse liegt vorne.${hasPrev ? ` Pfeile: Veränderung durch die Partien vom ${dayLabel(ld)}.` : ""}`} Tipp auf einen Namen für seine Bilanz.</p></div>` + myStats(r, sel);
 }
 /* Persönliche Bilanz (nur Anzeige, rechnet aus den gespeicherten Tipps) */
-function myStats(round = 0) {
-  const u = S.store?.uid; if (!u || !isPlayer()) return "";
+function myStats(round = 0, who = null) {
+  const self = S.store?.uid, u = who || self; if (!u || (!who && !isPlayer())) return "";
+  const own = u === self;
   const R = rules(); let n = 0, win = 0, exact = 0, pts = 0, best = null, fav = 0, under = 0, underWin = 0;
   for (const m of S.matches) {
     if (m.r1 == null || (round && m.round !== round)) continue;
-    const t = (m.tips || {})[u] || S.mine[m.id]; if (!t) continue;
+    const t = (m.tips || {})[u] || (own ? S.mine[m.id] : null); if (!t) continue;
     const p = points(m, t, R); n++;
     const pickFirst = t[0] > t[1], q = pickFirst ? m.o1 : m.o2, qo = pickFirst ? m.o2 : m.o1;
     if (q != null && qo != null) { if (q > qo) under++; else fav++; }
     if (p && p.win) { win++; pts += p.pts; if (p.exact) exact++; if (q != null && qo != null && q > qo) underWin++; if (!best || p.pts > best.pts) best = { pts: p.pts, m, t }; }
   }
-  if (!n) return "";
+  if (!n) return who && !own ? `<div class="card"><h2>Bilanz von ${esc(nameOf(u))}</h2><p class="mu">Noch keine gewerteten Tipps.</p></div>` : "";
   const pc = (a, b) => (b ? Math.round((a / b) * 100) : 0);
   const cell = (big, small) => `<div class="st"><b class="tn">${big}</b><span class="mu">${small}</span></div>`;
-  return `<div class="card"><h2>Deine Bilanz${round ? ` · ${esc(roundOf(round).name)}` : ""}</h2>
+  return `<div class="card"><h2>${own ? "Deine Bilanz" : `Bilanz von ${esc(nameOf(u))}`}${round ? ` · ${esc(roundOf(round).name)}` : ""}</h2>
   <div class="sts">${cell(`${win}/${n}`, `Sieger richtig (${pc(win, n)} %)`)}${cell(exact, `exakt (${pc(exact, n)} %)`)}${cell(fmtPts(pts / n), "Punkte pro Tipp")}${cell(`${underWin}/${under}`, "Aussenseiter-Tipps richtig")}</div>
   ${best ? `<p class="mu">Bester Tipp: <b>+${fmtPts(best.pts)}</b> mit ${best.t.join(":")} bei ${esc(best.m.p1)} – ${esc(best.m.p2)} (${best.m.r1}:${best.m.r2}).</p>` : ""}</div>`;
 }
@@ -508,6 +510,12 @@ function playerSelect(id, val, kind, locked) {
   const list = [...allPlayers()].sort((a, b) => (bonusOdd(kind, a) ?? 9e9) - (bonusOdd(kind, b) ?? 9e9) || a.localeCompare(b));
   return `<select id="${id}" ${locked ? "disabled" : ""}><option value="">– wählen –</option>${list.map((n) => `<option value="${esc(n)}" ${n === val ? "selected" : ""}>${esc(n)} · ${fmtPts(bonusPts(kind, n))} Pkt</option>`).join("")}</select>`;
 }
+/* Spieler, die eine Partie mit eingetragenem Ergebnis verloren haben */
+function outPlayers() {
+  const o = new Set();
+  for (const m of S.matches) if (m.r1 != null && m.p1 && m.p2) o.add(m.r1 > m.r2 ? m.p2 : m.p1);
+  return o;
+}
 function bonusAnswers() {
   const br = S.group.bonusResult || {}, all = S.bonusAll || [], name = (u) => nameOf(u);
   const group = (key) => { const m = new Map(); for (const x of all) { const vals = key === "sf" ? (x.sf || []) : x[key] != null ? [x[key]] : []; for (const v of vals) { if (!m.has(v)) m.set(v, []); m.get(v).push(name(x.uid)); } } return [...m.entries()].sort((a, b) => b[1].length - a[1].length || String(a[0]).localeCompare(String(b[0]))); };
@@ -515,13 +523,14 @@ function bonusAnswers() {
   const block = (title, kind, rows, isHit, label = (v) => v) => `<div class="ba"><h3 class="sub">${title}</h3>${rows.length ? rows.map(([v, ns]) => {
     const hit = isHit(v);
     const pct = Math.round((ns.length / Math.max(1, all.length)) * 100);
-    return `<div class="bar ${hit === true ? "hit" : hit === false ? "miss" : ""}"><div class="bh"><b>${hit === true ? "✓ " : ""}${esc(label(v))}</b><span class="pt">${fmtPts(bonusPts(kind, v))} Pkt</span></div>
+    return `<div class="bar ${hit === true ? "hit" : hit === false ? (kind !== "nine" && outN.has(v) ? "out" : "miss") : ""}"><div class="bh"><b>${hit === true ? "✓ " : hit === false ? "✗ " : ""}${esc(label(v))}${hit === false && kind !== "nine" && outN.has(v) ? ` <span class="ko">ausgeschieden</span>` : ""}</b><span class="pt">${fmtPts(bonusPts(kind, v))} Pkt</span></div>
       <div class="bm"><span style="width:${pct}%"></span><em>${ns.length}</em></div><div class="bn">${ns.map((n) => `<i>${esc(n)}</i>`).join("")}</div></div>`;
   }).join("") : `<p class="mu">Keine Antworten.</p>`}</div>`;
   const champDone = br.champ != null, sfDone = Array.isArray(br.sf) && br.sf.length, nineDone = br.nine != null;
-  let h = `<div class="card"><h2>Alle Antworten</h2><p class="mu">${all.length} Mitspieler haben geantwortet. ${champDone || sfDone || nineDone ? "✓ = richtig." : "Aufgelöst wird am Ende der WM."}</p>`;
-  h += block("Weltmeister", "champ", group("champ"), (v) => (champDone ? v === br.champ : null));
-  h += block("Halbfinale", "sf", group("sf"), (v) => (sfDone ? br.sf.includes(v) : null));
+  const outN = outPlayers(), outOf = (v) => (outN.has(v) ? false : null);
+  let h = `<div class="card"><h2>Alle Antworten</h2><p class="mu">${all.length} Mitspieler haben geantwortet. ${champDone || sfDone || nineDone ? "✓ = richtig." : "Aufgelöst wird am Ende der WM."}${outN.size ? " Rot = schon ausgeschieden." : ""}</p>`;
+  h += block("Weltmeister", "champ", group("champ"), (v) => (champDone ? v === br.champ : outOf(v)));
+  h += block("Halbfinale", "sf", group("sf"), (v) => (sfDone ? br.sf.includes(v) : outOf(v)));
   h += block("9-Darter", "nine", group("nine"), (v) => (nineDone ? v === br.nine : null), nineName);
   if (champDone || sfDone || nineDone) {
     const rows = all.map((x) => ({ x, p: bonusScore(x) })).sort((a, b) => b.p - a.p);
@@ -808,6 +817,7 @@ async function act(e) {
     }
     else if (a === "signout") { await st.signOut(); localStorage.removeItem("l26-tipp-code"); location.href = location.pathname; return; }
     else if (a === "view") { S.view = t.dataset.v; render(); }
+    else if (a === "rangu") { S.rangUser = S.rangUser === t.dataset.u ? null : t.dataset.u; render(); }
     else if (a === "filter") { S.filter = t.dataset.f; S.onlyMissing = false; render(); }
     else if (a === "onlymiss") { S.filter = "open"; S.onlyMissing = t.dataset.v === "1"; render(); window.scrollTo({ top: 0, behavior: "smooth" }); }
     else if (a === "open") { await openGroup(t.dataset.c); }
