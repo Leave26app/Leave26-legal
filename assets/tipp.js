@@ -14,7 +14,7 @@ const WM = [
   { r: 6, name: "Halbfinale", first: 6 },
   { r: 7, name: "Finale", first: 7 },
 ];
-const PAGE_VERSION = "18.12. 14:10";
+const PAGE_VERSION = "18.12. 14:15";
 const DEFAULT_RULES = { exact: 1, exactCap: null, fallback: 1.5, champ: 10, sf: 3, nine: 3 };
 const NINE = [["0", "Keiner"], ["1", "Genau einer"], ["2+", "Zwei oder mehr"]];
 
@@ -354,6 +354,7 @@ function matchCard(m) {
     </div>`;
   if (!locked) h += scoreButtons(m, tip, false);
   else {
+    if (!done) h += scoreButtons(m, tip, true);
     h += `<div class="tmf"><span>Dein Tipp: <b class="tn">${tip ? tip.join(":") : "–"}</b></span>`;
     if (p) h += `<span class="pts ${p.pts > 0 ? "plus" : ""}">${p.pts > 0 ? "+" + fmtPts(p.pts) : "0"} Pkt${p.exact ? " · exakt" : ""}</span>`;
     h += `<button class="b sm" data-act="others" data-m="${m.id}">${S.openTips[m.id] ? "Tipps ausblenden" : "Tipps der anderen"}</button></div>`;
