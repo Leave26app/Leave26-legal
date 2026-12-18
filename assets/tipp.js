@@ -14,7 +14,7 @@ const WM = [
   { r: 6, name: "Halbfinale", first: 6 },
   { r: 7, name: "Finale", first: 7 },
 ];
-const PAGE_VERSION = "08.12. 18:40";
+const PAGE_VERSION = "18.12. 14:10";
 const DEFAULT_RULES = { exact: 1, exactCap: null, fallback: 1.5, champ: 10, sf: 3, nine: 3 };
 const NINE = [["0", "Keiner"], ["1", "Genau einer"], ["2+", "Zwei oder mehr"]];
 
@@ -191,7 +191,7 @@ const rules = () => ({ ...DEFAULT_RULES, ...(S.group?.rules || {}) });
 const started = (m) => m.locked || (m.start != null && m.start <= S.store.now());
 const ready = (m) => m.p1 && m.p2;
 // Nach Spielbeginn ändern sich Tipps nur noch durch Nachträge des Spielleiters.
-const tipSig = (m) => (started(m) ? JSON.stringify(Object.keys(m.byAdmin || {}).sort()) : null);
+const tipSig = (m) => (started(m) ? JSON.stringify(Object.entries(m.byAdmin || {}).sort()) : null);
 const nameOf = (uid) => (S.players.find((p) => p.uid === uid) || {}).name || "?";
 const bonusLocked = () => S.group?.bonusLock != null && S.group.bonusLock <= S.store.now();
 
@@ -914,10 +914,10 @@ async function act(e) {
       const [s1, s2] = t.dataset.s.split(":").map(Number);
       S.atUser = u; S.atMatch = mid; S.atOpen = true;
       await st.setTipFor(code, mid, u, s1, s2);
-      const patch = { byAdmin: { ...(m.byAdmin || {}), [u]: true } };
+      const patch = { byAdmin: { ...(m.byAdmin || {}), [u]: Date.now() } };
       if (m.tips) patch.tips = { ...m.tips, [u]: [s1, s2] };
       await st.updateMatches(code, { [mid]: patch });
-      delete S.ovTips[mid];
+      delete S.ovTips[mid]; delete S.openTips[mid];
       toast(`Tipp ${s1}:${s2} für ${nameOf(u)} eingetragen.`);
     }
     else if (a === "around") { S.adminRound = +t.dataset.r; S.oddsPreview = null; render(); }
