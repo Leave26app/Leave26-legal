@@ -14,7 +14,7 @@ const WM = [
   { r: 6, name: "Halbfinale", first: 6 },
   { r: 7, name: "Finale", first: 7 },
 ];
-const PAGE_VERSION = "18.12. 15:00";
+const PAGE_VERSION = "18.12. 15:10";
 const DEFAULT_RULES = { exact: 1, exactCap: null, fallback: 1.5, champ: 10, sf: 3, nine: 3 };
 const NINE = [["0", "Keiner"], ["1", "Genau einer"], ["2+", "Zwei oder mehr"]];
 
@@ -427,7 +427,27 @@ function viewRang() {
   return `<div class="card"><h2>Rangliste</h2>
   <div class="seg"><button class="b sm ${r ? "" : "p"}" data-act="rround" data-r="0">Gesamt</button>${rounds.map((x) => `<button class="b sm ${r === x ? "p" : ""}" data-act="rround" data-r="${x}">${esc(roundOf(x).name)}</button>`).join("")}</div>
   <div class="sc"><table><thead><tr><th>#</th><th class="l">Name</th><th>Punkte</th><th>Sieger richtig</th><th>Exakt</th>${r ? "" : "<th>Zusatz</th>"}</tr></thead><tbody>${rows}</tbody></table></div>
-  <p class="mu">${r ? `Nur Partien der ${esc(roundOf(r).name)}, ohne Zusatzfragen.` : `Gleichstand: mehr exakte Ergebnisse liegt vorne.${hasPrev ? ` Pfeile: Veränderung durch die Partien vom ${dayLabel(ld)}.` : ""}`} Tipp auf einen Namen für seine Bilanz.</p></div>` + myStats(r, sel);
+  <p class="mu">${r ? `Nur Partien der ${esc(roundOf(r).name)}, ohne Zusatzfragen.` : `Gleichstand: mehr exakte Ergebnisse liegt vorne.${hasPrev ? ` Pfeile: Veränderung durch die Partien vom ${dayLabel(ld)}` : ""}`} Tipp auf einen Namen für seine Bilanz.</p></div>` + myStats(r, sel);
+}
+/* Tagessiege: nur abgeschlossene Tage (alle Partien des Tages mit Ergebnis), bei Gleichstand zählt der Sieg für alle */
+function dayWins(round = 0) {
+  const R = rules(), days = {};
+  for (const m of S.matches) {
+    if (!ready(m) || m.start == null || (round && m.round !== round)) continue;
+    const k = dayKey(m.start), d = (days[k] = days[k] || { open: false, pts: {} });
+    if (m.r1 == null || !m.tips) { d.open = true; continue; }
+    for (const [u, t] of Object.entries(m.tips)) { const p = points(m, t, R); d.pts[u] = (d.pts[u] || 0) + (p && p.win ? p.pts : 0); }
+  }
+  const wins = {}, best = {};
+  for (const [k, d] of Object.entries(days)) {
+    if (d.open) continue;
+    const top = Math.max(0, ...Object.values(d.pts));
+    for (const [u, v] of Object.entries(d.pts)) {
+      if (top > 0 && v === top) wins[u] = (wins[u] || 0) + 1;
+      if (v > 0 && (!best[u] || v > best[u].pts)) best[u] = { pts: v, day: k };
+    }
+  }
+  return { wins, best };
 }
 /* Persönliche Bilanz (nur Anzeige, rechnet aus den gespeicherten Tipps) */
 function myStats(round = 0, who = null) {
@@ -442,11 +462,13 @@ function myStats(round = 0, who = null) {
     if (q != null && qo != null) { if (q > qo) under++; else fav++; }
     if (p && p.win) { win++; pts += p.pts; if (p.exact) exact++; if (q != null && qo != null && q > qo) underWin++; if (!best || p.pts > best.pts) best = { pts: p.pts, m, t }; }
   }
+  const dw = dayWins(round), wins = dw.wins[u] || 0, bd = dw.best[u];
   if (!n) return who && !own ? `<div class="card"><h2>Bilanz von ${esc(nameOf(u))}</h2><p class="mu">Noch keine gewerteten Tipps.</p></div>` : "";
   const pc = (a, b) => (b ? Math.round((a / b) * 100) : 0);
   const cell = (big, small) => `<div class="st"><b class="tn">${big}</b><span class="mu">${small}</span></div>`;
   return `<div class="card"><h2>${own ? "Deine Bilanz" : `Bilanz von ${esc(nameOf(u))}`}${round ? ` · ${esc(roundOf(round).name)}` : ""}</h2>
-  <div class="sts">${cell(`${win}/${n}`, `Sieger richtig (${pc(win, n)} %)`)}${cell(exact, `exakt (${pc(exact, n)} %)`)}${cell(fmtPts(pts / n), "Punkte pro Tipp")}${cell(`${underWin}/${under}`, "Aussenseiter-Tipps richtig")}</div>
+  <div class="sts">${cell(`${win}/${n}`, `Sieger richtig (${pc(win, n)} %)`)}${cell(exact, `exakt (${pc(exact, n)} %)`)}${cell(fmtPts(pts / n), "Punkte pro Tipp")}${cell(`${underWin}/${under}`, "Aussenseiter-Tipps richtig")}${cell(`${wins} 🏆`, wins === 1 ? "Tagessieg" : "Tagessiege")}</div>
+  ${bd ? `<p class="mu">Bester Tag: <b>+${fmtPts(Math.round(bd.pts * 10) / 10)}</b> am ${dayLabel(bd.day)}</p>` : ""}
   ${best ? `<p class="mu">Bester Tipp: <b>+${fmtPts(best.pts)}</b> mit ${best.t.join(":")} bei ${esc(best.m.p1)} – ${esc(best.m.p2)} (${best.m.r1}:${best.m.r2}).</p>` : ""}</div>`;
 }
 
