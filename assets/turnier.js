@@ -56,7 +56,7 @@ var EN = {
   "Regeln": "Rules",
   "Gruppe": "Group", "Spiele": "Matches", "Sp": "P", "S": "W", "U": "D", "N": "L", "Legs": "Legs", "Diff": "Diff", "Pkt": "Pts", "Ø": "Avg",
   "Eintragen": "Enter result", "Ändern": "Edit", "Speichern": "Save",
-  "Ø Average": "Avg", "180er": "180s", "Höchstes Finish": "Highest finish", "Bestes Leg (Darts)": "Best leg (darts)",
+  "Ø Average": "Avg", "180er": "180s", "Maximums": "Maximums", "Maximums (180, 171, 162 …)": "Maximums (180, 171, 162 …)", "Höchstes Finish": "Highest finish", "Bestes Leg (Darts)": "Best leg (darts)",
   "Ungültiges Ergebnis": "Invalid result",
   "Der Sieger braucht genau {0} Legs, der Verlierer weniger.": "The winner needs exactly {0} legs, the loser fewer.",
   "Bei 2 Legs fix muss die Summe 2 sein (2:0, 1:1, 0:2).": "With 2 fixed legs the sum must be 2 (2:0, 1:1, 0:2).",
@@ -72,7 +72,7 @@ var EN = {
   "Mit Leave26 geplant. Checkouts sammeln, 180er zählen, mit Freunden vergleichen.": "Planned with Leave26. Collect checkouts, count your 180s, compare with friends.",
   "Gratis im Google Play Store – QR-Code scannen": "Free on Google Play – scan the QR code",
   "Turniersieger": "Champion", "Endstand": "Final standings", "vorläufig": "provisional",
-  "Platz": "Place", "Siege": "Wins", "Bester Ø": "Best avg", "Höchstes Finish": "Highest finish", "Meiste 180er": "Most 180s", "Kürzestes Leg": "Shortest leg",
+  "Platz": "Place", "Siege": "Wins", "Bester Ø": "Best avg", "Höchstes Finish": "Highest finish", "Meiste 180er": "Most 180s", "Meiste Maximums": "Most maximums", "Kürzestes Leg": "Shortest leg",
   "Bestes Ø-Average": "Best average",
   "Noch keine Spiele gespielt.": "No matches played yet.",
   "Datensicherung": "Backup", "Sichern (Datei herunterladen)": "Back up (download file)",
@@ -99,7 +99,7 @@ var EN = {
   "Die Besten jeder Gruppe kommen in die K.O.-Runde, über Kreuz gesetzt (Gruppensieger gegen Zweite anderer Gruppen).": "The best of each group reach the knockout stage, seeded crosswise (group winners against runners-up of other groups).",
   "Liga: Jeder spielt gegen jeden, die Tabelle entscheidet.": "League: everyone plays everyone, the table decides.",
   "In neuem Fenster öffnen (2. Bildschirm)": "Open in a new window (second screen)",
-  "Statistik pro Spiel ist freiwillig. Ø, 180er, höchstes Finish und bestes Leg fliessen in die Auswertung ein.": "Per-match stats are optional. Avg, 180s, highest finish and best leg feed into the stats.",
+  "Statistik pro Spiel ist freiwillig. Ø, 180er, höchstes Finish und bestes Leg fliessen in die Auswertung ein.": "Per-match stats are optional. Avg, 180s, highest finish and best leg feed into the stats.", "Statistik pro Spiel ist freiwillig. Maximums zählen alle Aufnahmen mit drei Darts im selben Triple (180, 171, 162 …). Ø, Maximums, höchstes Finish und bestes Leg fliessen in die Auswertung ein.": "Per-match stats are optional. Maximums count every visit with all three darts in the same treble (180, 171, 162 …). Avg, maximums, highest finish and best leg feed into the stats.",
   "Kürzel": "Short", "Unentschieden": "Draw",
   "Beispielturnier laden": "Load example tournament",
   "Lädt ein Beispiel mit 12 Spielern, fertiger Gruppenphase und laufender K.O.-Runde. Der aktuelle Stand wird ersetzt.": "Loads an example with 12 players, a finished group stage and a running knockout stage. Replaces the current state.",
@@ -1102,10 +1102,10 @@ function matchBox(id, opts) {
         '<div class="a">' + f("g1", "–") + "<span>" + t("Legs gesamt") + "</span>" + f("g2", "–") + "</div>" +
         (m.st === "g" ? '<p class="mu ctr">' + t("Legs gesamt eintragen (freiwillig), dann zählt bei Gleichstand die Leg-Differenz.") + "</p>" : "") : "") +
       '<div class="a">' + f("a1", "–") + "<span>" + t("Ø Average") + "</span>" + f("a2", "–") + "</div>" +
-      '<details class="st"' + (res.o1 || res.o2 || res.h1 || res.h2 || res.b1 || res.b2 ? " open" : "") + '><summary class="mu">' + t("Mehr Statistik") + " (180er, " + t("Höchstes Finish") + ", " + t("Bestes Leg (Darts)") + ")</summary>" +
-      [["o", t("180er")], ["h", t("Höchstes Finish")], ["b", t("Bestes Leg (Darts)")]].map(function (x) {
+      '<details class="st"' + (res.o1 || res.o2 || res.h1 || res.h2 || res.b1 || res.b2 ? " open" : "") + '><summary class="mu">' + t("Mehr Statistik") + " (" + t("Maximums") + ", " + t("Höchstes Finish") + ", " + t("Bestes Leg (Darts)") + ")</summary>" +
+      [["o", t("Maximums")], ["h", t("Höchstes Finish")], ["b", t("Bestes Leg (Darts)")]].map(function (x) {
         return '<div class="a">' + f(x[0] + "1", "–") + "<span>" + x[1] + "</span>" + f(x[0] + "2", "–") + "</div>"; }).join("") +
-      '<p class="mu">' + t("Statistik pro Spiel ist freiwillig. Ø, 180er, höchstes Finish und bestes Leg fliessen in die Auswertung ein.") + "</p></details>" +
+      '<p class="mu">' + t("Statistik pro Spiel ist freiwillig. Maximums zählen alle Aufnahmen mit drei Darts im selben Triple (180, 171, 162 …). Ø, Maximums, höchstes Finish und bestes Leg fliessen in die Auswertung ein.") + "</p></details>" +
       (UI.err[id] ? '<p class="wa">' + esc(UI.err[id]) + "</p>" : "") +
       '<div class="row"><button class="b p" type="submit">' + (onBoard(id) >= 0 ? t("Ergebnis speichern und Board freigeben") : t("Speichern")) + "</button>" +
       (opts.form ? "" : '<button class="b" type="button" data-do="cancel">' + t("Abbrechen") + "</button>") + "</div></form>";
@@ -1120,7 +1120,7 @@ function matchBox(id, opts) {
 function groupTable(g, tv, full) {
   var ex = {}; if (full) stats().forEach(function (x) { ex[x.id] = x; });
   var q = S.fmt === "groups" ? S.adv : S.fmt === "ladder" ? S.ltop : 0, rows = stand(g), dr = fix2("g"), gl = isSets("g") && rows.some(function (x) { return x.gf || x.ga; });
-  return '<div class="sc"><table><tr><th>#</th><th class="l">' + (lang() === "en" ? "Player" : "Spieler") + "</th><th>" + t("Pkt") + "</th><th>" + t("Sp") + "</th>" + (tv ? "" : "<th>" + t("S") + "</th>" + (dr ? "<th>" + t("U") + "</th>" : "") + "<th>" + t("N") + "</th>") + "<th>" + unit("g") + "</th>" + (gl ? "<th>" + t("Legs") + "</th>" : "") + (tv ? "" : "<th>" + t("Diff") + "</th>") + "<th>" + t("Ø") + "</th>" + (full ? "<th>180</th><th>Finish</th>" : "") + "</tr>" +
+  return '<div class="sc"><table><tr><th>#</th><th class="l">' + (lang() === "en" ? "Player" : "Spieler") + "</th><th>" + t("Pkt") + "</th><th>" + t("Sp") + "</th>" + (tv ? "" : "<th>" + t("S") + "</th>" + (dr ? "<th>" + t("U") + "</th>" : "") + "<th>" + t("N") + "</th>") + "<th>" + unit("g") + "</th>" + (gl ? "<th>" + t("Legs") + "</th>" : "") + (tv ? "" : "<th>" + t("Diff") + "</th>") + "<th>" + t("Ø") + "</th>" + (full ? "<th>Max</th><th>Finish</th>" : "") + "</tr>" +
     rows.map(function (x, i) {
       return '<tr class="' + (i < q ? "q" : "") + '"><td>' + (i + 1) + '</td><td class="l">' + cn(x.id) + "</td><td><b>" + x.pts + "</b></td><td>" + x.sp + "</td>" + (tv ? "" : "<td>" + x.w + "</td>" + (dr ? "<td>" + x.d + "</td>" : "") + "<td>" + x.l + "</td>") + "<td>" + x.lf + ":" + x.la + "</td>" + (gl ? "<td>" + x.gf + ":" + x.ga + "</td>" : "") + (tv ? "" : "<td>" + (x.diff > 0 ? "+" : "") + x.diff + "</td>") + "<td>" + (x.avg ? x.avg.toFixed(tv ? 1 : 2) : "–") + "</td>" + (full ? "<td>" + ((ex[x.id] || {}).t180 || "–") + "</td><td>" + ((ex[x.id] || {}).hf || "–") + "</td>" : "") + "</tr>";
     }).join("") + "</table></div>";
@@ -1285,9 +1285,9 @@ function viewStats() {
   var medal = ["🥇", "🥈", "🥉", "4."];
   return (pod && pod[0] != null ? '<div class="card champ">🏆 ' + t("Turniersieger") + "<b>" + esc(nm(pod[0])) + "</b></div>" : "") +
     '<div class="row"><button class="b p" data-do="share">📤 ' + t(pod ? "Endstand teilen" : "Zwischenstand teilen") + "</button></div>" +
-    prizeResult() + '<div class="chips">' + chip("🎯 " + t("Bestes Ø-Average"), best("avg", false, function (v) { return v.toFixed(2); })) + chip("💯 " + t("Meiste 180er"), best("t180", false, function (v) { return v; })) +
+    prizeResult() + '<div class="chips">' + chip("🎯 " + t("Bestes Ø-Average"), best("avg", false, function (v) { return v.toFixed(2); })) + chip("💯 " + t("Meiste Maximums"), best("t180", false, function (v) { return v; })) +
     chip("🔥 " + t("Höchstes Finish"), best("hf", false, function (v) { return v; })) + chip("⚡ " + t("Kürzestes Leg"), best("bl", true, function (v) { return v + (lang() === "en" ? " darts" : " Darts"); })) + "</div>" +
-    '<div class="card"><h2>' + t("Statistik") + (pod ? "" : ' <span class="mu">(' + t("vorläufig") + ")</span>") + '</h2><div class="sc"><table><tr><th>' + t("Platz") + '</th><th class="l">' + (lang() === "en" ? "Player" : "Spieler") + "</th><th>" + t("Sp") + "</th><th>" + t("S") + "</th><th>" + t("N") + "</th><th>" + unit("g") + "</th><th>" + t("Ø") + "</th><th>" + t("Bester Ø") + "</th><th>180</th><th>" + (lang() === "en" ? "Finish" : "Finish") + "</th><th>" + (lang() === "en" ? "Best leg" : "Bestes Leg") + "</th></tr>" +
+    '<div class="card"><h2>' + t("Statistik") + (pod ? "" : ' <span class="mu">(' + t("vorläufig") + ")</span>") + '</h2><div class="sc"><table><tr><th>' + t("Platz") + '</th><th class="l">' + (lang() === "en" ? "Player" : "Spieler") + "</th><th>" + t("Sp") + "</th><th>" + t("S") + "</th><th>" + t("N") + "</th><th>" + unit("g") + "</th><th>" + t("Ø") + "</th><th>" + t("Bester Ø") + "</th><th>Max</th><th>" + (lang() === "en" ? "Finish" : "Finish") + "</th><th>" + (lang() === "en" ? "Best leg" : "Bestes Leg") + "</th></tr>" +
     T.map(function (s) { var pl = place[s.id]; return "<tr><td>" + (pl ? medal[pl - 1] : "–") + '</td><td class="l">' + esc(nm(s.id)) + "</td><td>" + s.sp + "</td><td>" + s.w + "</td><td>" + s.l + "</td><td>" + s.lf + ":" + s.la + "</td><td><b>" + (s.avg != null ? s.avg.toFixed(2) : "–") + "</b></td><td>" + (s.mx ? s.mx.toFixed(2) : "–") + "</td><td>" + (s.t180 || "–") + "</td><td>" + (s.hf || "–") + "</td><td>" + (s.bl || "–") + "</td></tr>"; }).join("") +
     "</table></div></div>";
 }
