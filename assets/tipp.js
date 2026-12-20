@@ -14,7 +14,7 @@ const WM = [
   { r: 6, name: "Halbfinale", first: 6 },
   { r: 7, name: "Finale", first: 7 },
 ];
-const PAGE_VERSION = "18.12. 15:10";
+const PAGE_VERSION = "20.12. 14:25";
 const DEFAULT_RULES = { exact: 1, exactCap: null, fallback: 1.5, champ: 10, sf: 3, nine: 3 };
 const NINE = [["0", "Keiner"], ["1", "Genau einer"], ["2+", "Zwei oder mehr"]];
 
@@ -912,7 +912,7 @@ async function act(e) {
     else if (a === "oddsapply") {
       const p = {};
       for (const x of S.oddsPreview.hit) {
-        if (started(x.m)) continue;
+        if (x.m.r1 != null) continue; // nur beendete Partien bleiben unverändert; Beginn laufender Partien darf der Spielleiter korrigieren
         const q = {};
         if (x.o1 != null) q.o1 = x.o1;
         if (x.o2 != null) q.o2 = x.o2;
