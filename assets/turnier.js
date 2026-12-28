@@ -148,6 +148,24 @@ var EN = {
   "Öffne das Turnier in der Leave26-App. Dort siehst du die offenen Spiele, spielst im Zähler und das Ergebnis landet automatisch beim Turnier-PC.": "Open the tournament in the Leave26 app. You'll see the open matches there, play in the scorer and the result goes to the tournament PC automatically.",
   "In Leave26 öffnen": "Open in Leave26",
   "Code": "Code",
+  "Im Leave26-Konto speichern": "Save to your Leave26 account",
+  "gespeichert": "saved",
+  "Dein Turnier liegt dann auch in der Leave26-App unter Turniere und zählt in deinem Profil.": "Your tournament then also shows up in the Leave26 app under Tournaments and counts in your profile.",
+  "Verbinde …": "Connecting …",
+  "Mit Google anmelden": "Sign in with Google",
+  "Dieses Turnier wurde inzwischen in der App geändert. Welcher Stand soll gelten?": "This tournament has been changed in the app in the meantime. Which version should count?",
+  "Stand aus der App laden": "Load the app version",
+  "Diesen Stand behalten": "Keep this version",
+  "Gespeichert um {0} Uhr. Änderungen werden automatisch übernommen.": "Saved at {0}. Changes are saved automatically.",
+  "{0} gibt es in der App noch nicht. Dieses Turnier bleibt nur hier im Browser.": "{0} is not available in the app yet. This tournament stays in this browser only.",
+  "Dieses Turnier speichern": "Save this tournament",
+  "Aus dem Konto laden": "Load from your account",
+  "Turnier": "Tournament",
+  "Laden": "Load",
+  "Laden ersetzt das Turnier, das hier gerade offen ist.": "Loading replaces the tournament that is currently open here.",
+  "Kein Zugriff auf dieses Turnier im Konto.": "No access to this tournament in your account.",
+  "Keine Verbindung zum Konto. Dein Turnier bleibt hier im Browser gespeichert.": "No connection to your account. Your tournament stays saved in this browser.",
+  "Dieses Turnier gibt es im Konto nicht mehr. Du kannst es neu speichern.": "This tournament is no longer in your account. You can save it again.",
   "Gratis im Play Store laden": "Get it free on Google Play"
 };
 function lang() { return document.documentElement.lang === "en" ? "en" : "de"; }
@@ -172,7 +190,7 @@ function fresh() {
 var S = fresh();
 try { var raw = localStorage.getItem(KEY); if (raw) S = Object.assign(fresh(), JSON.parse(raw)); } catch (e) {}
 if (!S.bet) S.bet = { on: false, all: false, max: 10 };
-function save() { if (UI.tvTab) return; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+function save() { if (UI.tvTab) return; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} accSchedule(); }
 
 var UI = { edit: null, err: {}, pend: null, backup: "", imp: "", tv: location.hash === "#tv", tvTab: location.hash === "#tv" };   // tvTab: eigener Tab nur zum Anzeigen, schreibt nie
 
@@ -1026,7 +1044,7 @@ function viewSetup() {
       '<div class="row"><label>' + t("Max. Schlücke pro Wette") + " " + sel("betmax", [3, 5, 10, 15, 20].map(function (x) { return [x, x]; }), S.bet.max) + "</label></div>" : "") +
     '<p class="mu">' + t("Ausgeschiedene dürfen auf die restlichen Spiele Schlücke setzen. Richtig getippt: Einsatz × Quote verteilen. Falsch: Einsatz selbst trinken.") + "</p></div>";
   if (!locked) h += (UI.err.start ? '<p class="wa">' + esc(UI.err.start) + "</p>" : "") + '<button class="b p big-btn" data-do="start">🎯 ' + t("Auslosen und starten") + "</button>";
-  h += backupCard();
+  h += accCard() + backupCard();
   h += '<div class="danger row">' + (S.started || S.players.length ? confirmBtn("demo", "🎲 " + t("Beispielturnier laden")) : '<button class="b" data-do="demo">🎲 ' + t("Beispielturnier laden") + "</button>") + confirmBtn("all", "🗑 " + t("Alles löschen")) + '</div><p class="mu">' + t("Lädt ein Beispiel mit 12 Spielern, fertiger Gruppenphase und laufender K.O.-Runde. Der aktuelle Stand wird ersetzt.") + "</p>";
   return h;
 }
@@ -1083,6 +1101,130 @@ function backupCard() {
     (UI.imp ? '<p class="' + (UI.imp.ok ? "w" : "wa") + '">' + esc(UI.imp.msg) + "</p>" : "") +
     '<p class="mu">' + t("Wiederherstellen überschreibt den aktuellen Stand.") + "</p></details>";
 }
+
+/* ---------- Im Leave26-Konto speichern ----------
+   Gleiche Ablage wie die App: tournaments/{id} mit owner, updated, name, data (JSON).
+   S.acc = { id, uid, at, h }: verknüpftes Turnier, at = zuletzt gesehener Stand (updated), h = Prüfsumme. */
+var ACC_FMT = ["groups", "ko", "league", "ladder"];            // was die App auch kann
+var ACC_SKIP = ["acc", "tab", "live", "liveSince", "liveSeen", "liveRej", "pid", "pidSince", "pidSeen", "pidRej", "pidOk", "owner", "updated"];
+function accHash(x) { var h = 5381; for (var i = 0; i < x.length; i++) h = ((h * 33) ^ x.charCodeAt(i)) >>> 0; return h.toString(36) + "." + x.length; }
+function accBody() { var o = {}; for (var k in S) if (ACC_SKIP.indexOf(k) < 0) o[k] = S[k]; return o; }
+function accSig() { return accHash(JSON.stringify(accBody())); }
+function accLinked() { return !!(S.acc && UI.accFb && UI.accFb.user && S.acc.uid === UI.accFb.user.uid); }
+function accModule() {
+  if (!UI.accMod) UI.accMod = import(location.pathname.replace(/\/turnier\/?.*$/, "") + "/assets/l26-auth.js");
+  UI.accMod.catch(function () { UI.accMod = null; });
+  return UI.accMod;
+}
+// Firebase erst laden, wenn das Feld geöffnet wird oder schon ein Turnier verknüpft ist.
+function accReady() {
+  return accModule().then(function (m) { UI.accM = m; return m.firebase(); }).then(function (F) { UI.accFb = F; return F; });
+}
+function accFail(e) {
+  UI.accBusy = false;
+  UI.accMsg = { ok: false, msg: e && e.code === "permission-denied" ? t("Kein Zugriff auf dieses Turnier im Konto.") : t("Keine Verbindung zum Konto. Dein Turnier bleibt hier im Browser gespeichert.") };
+  softRender();
+}
+function accOpen() {
+  UI.accOpen = true;
+  if (UI.accFb) return;
+  accReady().then(function (F) { if (F.user) accList(); softRender(); }).catch(accFail);
+}
+function accLogin(then) {
+  if (!UI.accM) return;
+  UI.accM.signIn().then(function () { UI.accFb.user = UI.accFb.a.currentUser; if (UI.accFb.user) { UI.accMsg = null; accList(); if (then) then(); } softRender(); })
+    .catch(function (e) { var m = UI.accM.signInError(e); UI.accMsg = m ? { ok: false, msg: m } : null; softRender(); });
+}
+function accList() {
+  var F = UI.accFb, fs = F.fs;
+  return fs.getDocs(fs.query(fs.collection(F.db, "tournaments"), fs.where("owner", "==", F.user.uid))).then(function (snap) {
+    var l = []; snap.forEach(function (d) { var x = d.data(); l.push({ id: d.id, name: x.name || "", updated: x.updated || 0, data: x.data }); });
+    l.sort(function (a, b) { return b.updated - a.updated; }); UI.accItems = l; softRender();
+  }).catch(accFail);
+}
+function accData(id, uid, now) {
+  var o = accBody(); o.v = 2; o.id = id; o.owner = uid; o.updated = now; if (!o.created) o.created = now;
+  if (!o.name) o.name = t("Turnier");
+  return { owner: uid, updated: now, name: o.name, data: JSON.stringify(o) };
+}
+function accSaveNew() {
+  var F = UI.accFb; if (!F || !F.user || ACC_FMT.indexOf(S.fmt) < 0) return;
+  var c = "abcdefghjkmnpqrstuvwxyz23456789", id = "", rnd = new Uint8Array(16); crypto.getRandomValues(rnd);
+  for (var i = 0; i < 16; i++) id += c.charAt(rnd[i] % c.length);
+  if (!S.created) S.created = Date.now();
+  var now = Date.now(), h = accSig(), uid = F.user.uid; UI.accBusy = true; UI.accMsg = null;
+  F.fs.setDoc(F.fs.doc(F.db, "tournaments", id), accData(id, uid, now)).then(function () {
+    UI.accBusy = false; S.acc = { id: id, uid: uid, at: now, h: h }; save(); accList(); softRender();
+  }).catch(accFail);
+}
+// Verknüpftes Turnier: Änderungen gesammelt nachreichen, nie einen neueren Stand aus der App überschreiben.
+function accSchedule() {
+  if (!S.acc || UI.accConf || UI.tvTab) return;
+  if (UI.accT) return;
+  UI.accT = setTimeout(function () { UI.accT = null; accPush(false); }, 3000);
+}
+function accPush(force) {
+  if (!S.acc || UI.accBusy || (UI.accConf && !force) || ACC_FMT.indexOf(S.fmt) < 0) return;
+  var h = accSig(); if (!force && h === S.acc.h) return;
+  if (!UI.accFb) { accReady().then(function () { accPush(force); }).catch(accFail); return; }
+  if (!accLinked()) return;
+  var F = UI.accFb, fs = F.fs, link = S.acc, ref = fs.doc(F.db, "tournaments", link.id), now = Date.now(), body = accData(link.id, link.uid, now);
+  UI.accBusy = true;
+  fs.runTransaction(F.db, function (tx) {
+    return tx.get(ref).then(function (d) {
+      if (!force && d.exists() && d.data().updated !== link.at) { var c = new Error("conflict"); c.code = "conflict"; throw c; }
+      tx.set(ref, body);
+    });
+  }).then(function () {
+    UI.accBusy = false; UI.accConf = false; UI.accMsg = null;
+    if (S.acc && S.acc.id === link.id) { S.acc.at = now; S.acc.h = h; save(); }
+    softRender();
+  }).catch(function (e) {
+    UI.accBusy = false;
+    if (e && e.code === "conflict") { UI.accConf = true; UI.accOpen = true; accList(); softRender(); return; }
+    if (e && e.code === "permission-denied") { delete S.acc; save(); UI.accMsg = { ok: false, msg: t("Dieses Turnier gibt es im Konto nicht mehr. Du kannst es neu speichern.") }; softRender(); return; }
+    accFail(e);
+  });
+}
+// Immer frisch aus dem Konto holen, die Liste kann älter sein.
+function accLoadItem(id) {
+  var F = UI.accFb; if (!F || !F.user || UI.accBusy) return;
+  UI.accBusy = true;
+  F.fs.getDoc(F.fs.doc(F.db, "tournaments", id)).then(function (d) {
+    UI.accBusy = false;
+    if (!d.exists()) { var gone = new Error("weg"); gone.code = "permission-denied"; throw gone; }
+    var x = d.data(), o;
+    try { o = JSON.parse(x.data); if (!o || !Array.isArray(o.players)) throw 0; }
+    catch (e) { UI.accMsg = { ok: false, msg: t("Import fehlgeschlagen: Die Daten sind ungültig.") }; render(); return; }
+    ACC_SKIP.forEach(function (k) { delete o[k]; });
+    S = Object.assign(fresh(), o); S.tab = S.started ? "p" : "t"; UI.accConf = false; UI.accMsg = null; UI.edit = null; UI.err = {};
+    S.acc = { id: id, uid: F.user.uid, at: x.updated, h: accSig() };
+    dirty(); save(); render(); accList();
+  }).catch(accFail);
+}
+function accCard() {
+  var F = UI.accFb, user = F && F.user, linked = accLinked(), ok = ACC_FMT.indexOf(S.fmt) >= 0, conf = UI.accConf && linked;
+  var h = '<details class="card" id="tp-acc"' + (UI.accOpen ? " open" : "") + "><summary><b>☁ " + t("Im Leave26-Konto speichern") + "</b>" + (linked && !conf ? ' <span class="mu">· ' + t("gespeichert") + "</span>" : "") + "</summary>" +
+    '<p class="mu">' + t("Dein Turnier liegt dann auch in der Leave26-App unter Turniere und zählt in deinem Profil.") + "</p>";
+  if (!F) h += '<p class="mu">' + t(UI.accMsg ? "" : "Verbinde …") + "</p>";
+  else if (!user) h += '<div class="row"><button class="b p" data-do="acclogin">' + t("Mit Google anmelden") + "</button></div>";
+  else {
+    if (conf) h += '<p class="wa">' + t("Dieses Turnier wurde inzwischen in der App geändert. Welcher Stand soll gelten?") + '</p><div class="row">' +
+      '<button class="b p" data-do="accload" data-id="' + S.acc.id + '">' + t("Stand aus der App laden") + '</button><button class="b" data-do="accforce">' + t("Diesen Stand behalten") + "</button></div>";
+    else if (linked) h += '<p class="w">✓ ' + t("Gespeichert um {0} Uhr. Änderungen werden automatisch übernommen.", new Date(S.acc.at).toLocaleTimeString(lang(), { hour: "2-digit", minute: "2-digit" })) + "</p>";
+    else if (!ok) h += '<p class="mu">' + t("{0} gibt es in der App noch nicht. Dieses Turnier bleibt nur hier im Browser.", fmtName(S.fmt)) + "</p>";
+    else if (S.players.length) h += '<div class="row"><button class="b p" data-do="accsave"' + (UI.accBusy ? " disabled" : "") + ">" + t("Dieses Turnier speichern") + "</button></div>";
+    var items = (UI.accItems || []).filter(function (x) { return !(linked && x.id === S.acc.id); });
+    if (items.length) h += '<p style="margin-bottom:4px"><b>' + t("Aus dem Konto laden") + "</b></p>" + items.slice(0, 20).map(function (x) {
+      var lab = "⬇ " + t("Laden"), full = S.players.length && !linked;
+      return '<div class="pl"><span class="nm">' + esc(x.name || t("Turnier")) + ' <span class="mu">' + new Date(x.updated).toLocaleDateString(lang()) + "</span></span>" +
+        (full ? confirmBtn("acc:" + x.id, lab) : '<button class="b" data-do="accload" data-id="' + esc(x.id) + '">' + lab + "</button>") + "</div>"; }).join("") +
+      (S.players.length && !linked ? '<p class="mu">' + t("Laden ersetzt das Turnier, das hier gerade offen ist.") + "</p>" : "");
+  }
+  if (UI.accMsg) h += '<p class="' + (UI.accMsg.ok ? "w" : "wa") + '">' + esc(UI.accMsg.msg) + "</p>";
+  return h + "</details>";
+}
+root.addEventListener("toggle", function (e) { if (e.target.id !== "tp-acc") return; if (e.target.open) accOpen(); else UI.accOpen = false; }, true);
 
 // Ergebnis-Formular oder Zusammenfassung
 function matchBox(id, opts) {
@@ -1804,10 +1946,15 @@ root.addEventListener("click", function (e) {
       if (UI.pend !== k) { UI.pend = k; break; }
       UI.pend = null;
       if (k === "reset") { resetTournament(); S.tab = "t"; }
-      if (k === "all") { S = fresh(); UI.backup = ""; }
+      if (k === "all") { S = fresh(); UI.backup = ""; UI.accConf = false; }
       if (k === "demo") loadDemo();
+      if (k.indexOf("acc:") === 0) accLoadItem(k.slice(4));
       break;
     case "unpend": UI.pend = null; break;
+    case "acclogin": accLogin(); return;
+    case "accsave": accSaveNew(); break;
+    case "accload": accLoadItem(id); break;
+    case "accforce": accPush(true); return;
     case "demo": loadDemo(); break;
     case "stake": S.stake = el.getAttribute("data-v") === "1"; break;
     case "splitadd": if (S.split.length < 4) S.split.push(0); break;
@@ -1879,7 +2026,7 @@ function importData(txt) {
   try {
     var o = JSON.parse(String(txt).trim());
     if (!o || !Array.isArray(o.players) || o.v !== 2) throw 0;
-    S = Object.assign(fresh(), o); S.tab = "t"; UI.imp = { ok: true, msg: t("Stand wiederhergestellt.") };
+    delete o.acc; S = Object.assign(fresh(), o); S.tab = "t"; UI.accConf = false; UI.imp = { ok: true, msg: t("Stand wiederhergestellt.") };
   } catch (x) { UI.imp = { ok: false, msg: t("Import fehlgeschlagen: Die Daten sind ungültig.") }; }
 }
 window.addEventListener("storage", function (e) { if (GUEST) return; if (e.key === KEY && e.newValue) { try { S = Object.assign(fresh(), JSON.parse(e.newValue)); } catch (x) {} render(); } });
