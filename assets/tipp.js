@@ -14,7 +14,7 @@ const WM = [
   { r: 6, name: "Halbfinale", first: 6 },
   { r: 7, name: "Finale", first: 7 },
 ];
-const PAGE_VERSION = "20.12. 14:25";
+const PAGE_VERSION = "29.12. 21:30";
 const DEFAULT_RULES = { exact: 1, exactCap: null, fallback: 1.5, champ: 10, sf: 3, nine: 3 };
 const NINE = [["0", "Keiner"], ["1", "Genau einer"], ["2+", "Zwei oder mehr"]];
 
@@ -737,6 +737,7 @@ async function importBot(text) {
     if (started(m)) { const ln = (n) => n.split(" ").slice(-1)[0]; skip.push(`${ln(m.p1)} – ${ln(m.p2)}`); continue; }
     const [s1, s2] = swap ? [r.s2, r.s1] : [r.s1, r.s2];
     if (s1 === s2) { miss.push(`${r.p1} – ${r.p2} (unentschieden)`); continue; }
+    if (Math.max(s1, s2) !== m.first) { miss.push(`${r.p1} – ${r.p2} ${r.s1}:${r.s2} (gespielt wird bis ${m.first})`); continue; }
     await st.setTipFor(code, m.id, BOT_ID, s1, s2); ok++;
   }
   let btxt = "";
@@ -790,15 +791,30 @@ function viewAdmin() {
     ({ runden: adminRounds, zusatz: adminBonus, spieler: adminPlayers, setup: adminSettings }[v])();
 }
 
+/* Ergebnis-Knöpfe zur gewählten Partie: Die Satzzahl hängt von der Runde ab (3:x, 4:x, 5:x …). */
+function adminTipScores(m) {
+  const { a, b } = scoresFor(m.first);
+  return [...a, ...b].map(([x, y]) => `<button class="sb" data-act="admintip" data-s="${x}:${y}">${x}:${y}</button>`).join("");
+}
+/* Gespeicherte Tipps, die es bei der Partie nicht geben kann (3:1, obwohl bis 4 gespielt wird) */
+function wrongTips() {
+  const out = [];
+  for (const m of S.matches) for (const [u, t] of Object.entries(m.tips || S.ovTips[m.id] || {}))
+    if (m.first && Math.max(t[0], t[1]) !== m.first && S.players.some((p) => p.uid === u)) out.push({ m, u, t });
+  return out;
+}
 function adminTipCard() {
   const ms = S.matches.filter((m) => ready(m)).sort((a, b) => a.round - b.round || (a.start ?? 0) - (b.start ?? 0) || a.no - b.no);
-  const m = ms.find((x) => x.id === S.atMatch) || ms[0]; if (!m) return "";
-  const { a, b } = scoresFor(m.first);
-  return `<details class="card"${S.atOpen ? " open" : ""}><summary><b>Tipp für einen Mitspieler nachtragen</b></summary>
+  // Vorausgewählt ist die zuletzt begonnene Partie.
+  const m = ms.find((x) => x.id === S.atMatch) || ms.filter((x) => started(x)).pop() || ms[0]; if (!m) return "";
+  const wrong = wrongTips();
+  return `<details class="card" id="tt-at"${S.atOpen ? " open" : ""}><summary><b>Tipp für einen Mitspieler nachtragen</b></summary>
   <p class="mu">Für Mitspieler, die einen Tipp vergessen haben, auch nach Spielbeginn. Nachgetragene Tipps sind für alle mit * markiert.</p>
-  <div class="grid2"><label>Mitspieler <select id="tt-at-u">${S.players.map((p) => `<option value="${p.uid}" ${S.atUser === p.uid ? "selected" : ""}>${esc(p.name)}</option>`).join("")}</select></label>
-  <label>Partie <select id="tt-at-m">${ms.map((x) => `<option value="${x.id}" ${x.id === m.id ? "selected" : ""}>${esc(roundOf(x.round).name)}: ${esc(x.p1)} – ${esc(x.p2)}</option>`).join("")}</select></label></div>
-  <div class="sbs res">${[...a, ...b].map(([x, y]) => `<button class="sb" data-act="admintip" data-s="${x}:${y}">${x}:${y}</button>`).join("")}</div></details>`;
+  <div class="grid2"><label>Mitspieler <select id="tt-at-u" data-chg="atuser">${S.players.map((p) => `<option value="${p.uid}" ${S.atUser === p.uid ? "selected" : ""}>${esc(p.name)}</option>`).join("")}</select></label>
+  <label>Partie <select id="tt-at-m" data-chg="atmatch">${ms.map((x) => `<option value="${x.id}" ${x.id === m.id ? "selected" : ""}>${esc(roundOf(x.round).name)}: ${esc(x.p1)} – ${esc(x.p2)}</option>`).join("")}</select></label></div>
+  <div class="sbs res" id="tt-at-s">${adminTipScores(m)}</div></details>` +
+  (wrong.length ? `<div class="card"><p class="wa">Diese Tipps passen nicht zur Satzzahl der Partie. Tipp einen an und wähl das richtige Ergebnis:</p>
+  <div class="row">${wrong.map((x) => `<button class="b sm" data-act="atfix" data-m="${x.m.id}" data-u="${esc(x.u)}">${esc(nameOf(x.u))}: ${esc(x.m.p1)} – ${esc(x.m.p2)} <b class="tn">${x.t.join(":")}</b></button>`).join("")}</div></div>` : "");
 }
 function oddsText(kind) {
   const o = S.group?.bonusOdds?.[kind] || {};
@@ -981,6 +997,7 @@ async function act(e) {
       const u = $("#tt-at-u").value, mid = $("#tt-at-m").value, m = S.matches.find((x) => x.id === mid);
       const [s1, s2] = t.dataset.s.split(":").map(Number);
       S.atUser = u; S.atMatch = mid; S.atOpen = true;
+      if (Math.max(s1, s2) !== m.first) return render();
       await st.setTipFor(code, mid, u, s1, s2);
       const patch = { byAdmin: { ...(m.byAdmin || {}), [u]: Date.now() } };
       if (m.tips) patch.tips = { ...m.tips, [u]: [s1, s2] };
@@ -988,6 +1005,7 @@ async function act(e) {
       delete S.ovTips[mid]; delete S.openTips[mid];
       toast(`Tipp ${s1}:${s2} für ${nameOf(u)} eingetragen.`);
     }
+    else if (a === "atfix") { S.atUser = t.dataset.u; S.atMatch = t.dataset.m; S.atOpen = true; render(); $("#tt-at").scrollIntoView({ block: "center" }); }
     else if (a === "around") { S.adminRound = +t.dataset.r; S.oddsPreview = null; render(); }
     else if (a === "allstart") {
       const v = fromLocalInput($("#tt-allstart").value); if (!v) return toast("Wähl Datum und Uhrzeit.");
@@ -1065,7 +1083,15 @@ async function change(e) {
     if (t.value === "__new") { localStorage.removeItem("l26-tipp-code"); location.href = location.pathname + "?start"; return; }
     if (t.value) { S.view = "tipp"; await openGroup(t.value); }
     return;
-  } if (!t.dataset.f || !t.dataset.m) return;
+  }
+  // Nachtragen: Auswahl merken und die Ergebnisse der gewählten Partie zeigen.
+  if (t.dataset.chg === "atuser") { S.atUser = t.value; return; }
+  if (t.dataset.chg === "atmatch") {
+    S.atMatch = t.value;
+    const m = S.matches.find((x) => x.id === t.value); if (m) $("#tt-at-s").innerHTML = adminTipScores(m);
+    return;
+  }
+  if (!t.dataset.f || !t.dataset.m) return;
   const f = t.dataset.f, v = f === "start" ? fromLocalInput(t.value) : num(t.value);
   try { await S.store.updateMatches(S.code, { [t.dataset.m]: { [f]: v } }); }
   catch (err) { toast("Speichern fehlgeschlagen: " + err.message); }
@@ -1073,4 +1099,6 @@ async function change(e) {
 
 document.addEventListener("click", act);
 document.addEventListener("change", change);
+// Offene Karte bleibt offen, auch wenn währenddessen neu gezeichnet wird.
+document.addEventListener("toggle", (e) => { if (e.target.id === "tt-at") S.atOpen = e.target.open; }, true);
 boot();
