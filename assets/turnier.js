@@ -214,18 +214,31 @@ function finished(r, k) {
 }
 
 /* ---------- Spielplan aufbauen ---------- */
-// Gruppen-Paarungen in fairer Reihenfolge (niemand zweimal hintereinander, Anwurf ausgeglichen)
+// Gruppen-Paarungen in fairer Reihenfolge: lange Pausen, Anwurf ausgeglichen.
+// Bei Hin- und Rückspiel kommt erst die ganze Hinrunde, dann die Rückrunde.
 function groupMatches() {
   if (!S.draw || !S.draw.groups) return [];
-  var all = [];
+  var all = [], back = {};
   S.draw.groups.forEach(function (ids, g) {
     for (var i = 0; i < ids.length; i++) for (var j = i + 1; j < ids.length; j++) {
-      var a = Math.min(ids[i], ids[j]), b = Math.max(ids[i], ids[j]);
-      all.push({ id: "g" + g + "_" + a + "_" + b, g: g, p: [a, b], back: false });
-      if (S.rr2) all.push({ id: "g" + g + "_" + a + "_" + b + "_r", g: g, p: [b, a], back: true });
+      var a = Math.min(ids[i], ids[j]), b = Math.max(ids[i], ids[j]), id = "g" + g + "_" + a + "_" + b;
+      all.push({ id: id, g: g, p: [a, b], back: false });
+      if (S.rr2) all.push(back[id] = { id: id + "_r", g: g, p: [b, a], back: true });
     }
   });
-  var last = {}, cnt = {}, first = {}, out = [], rem = all.slice();
+  var out = spread(all.filter(function (m) { return !m.back; }));
+  if (S.rr2 && !(S.draw.v >= 2)) balance(spread(all));   // ältere Auslosung: An der Reihenfolge der Namen hängen die Ergebnisse
+  else balance(out);
+  if (S.rr2) {
+    if (S.draw.v >= 2) out.forEach(function (m) { back[m.id].p = [m.p[1], m.p[0]]; });
+    out = out.concat(returnLeg(out, back));
+  }
+  out.forEach(function (m, i) { m.no = i + 1; });
+  return out;
+}
+// Reihenfolge mit möglichst langen Pausen und gleich vielen Spielen für alle
+function spread(list) {
+  var last = {}, cnt = {}, out = [], rem = list.slice();
   for (var pos = 0; rem.length; pos++) {
     var best = 0, bs = null;
     for (var i = 0; i < rem.length; i++) {
@@ -236,11 +249,30 @@ function groupMatches() {
       if (!bs || sc[0] > bs[0] || (sc[0] === bs[0] && (sc[1] > bs[1] || (sc[1] === bs[1] && (sc[2] > bs[2] || (sc[2] === bs[2] && sc[3] > bs[3])))))) { bs = sc; best = i; }
     }
     var mm = rem.splice(best, 1)[0];
-    if (!mm.back && (first[mm.p[0]] || 0) > (first[mm.p[1]] || 0)) mm.p = [mm.p[1], mm.p[0]];
-    first[mm.p[0]] = (first[mm.p[0]] || 0) + 1;
     last[mm.p[0]] = last[mm.p[1]] = pos;
     cnt[mm.p[0]] = (cnt[mm.p[0]] || 0) + 1; cnt[mm.p[1]] = (cnt[mm.p[1]] || 0) + 1;
-    mm.no = pos + 1;
+    out.push(mm);
+  }
+  return out;
+}
+// Anwurf ausgleichen: Wer schon öfter begonnen hat, steht hinten.
+function balance(list) {
+  var first = {};
+  list.forEach(function (m) {
+    if (!m.back && (first[m.p[0]] || 0) > (first[m.p[1]] || 0)) m.p = [m.p[1], m.p[0]];
+    first[m.p[0]] = (first[m.p[0]] || 0) + 1;
+  });
+}
+// Rückrunde in der Reihenfolge der Hinrunde, mit zwei Plätzen Spielraum, damit niemand zweimal hintereinander spielt
+function returnLeg(hin, back) {
+  var last = {}, out = [], rem = hin.map(function (m, i) { m.p.forEach(function (x) { last[x] = i; }); return { m: back[m.id], i: i }; });
+  while (rem.length) {
+    var pos = hin.length + out.length, q = 0;
+    for (var j = 0; j < rem.length && rem[j].i <= out.length + 2; j++) {
+      if (pos - last[rem[j].m.p[0]] > 1 && pos - last[rem[j].m.p[1]] > 1) { q = j; break; }
+    }
+    var mm = rem.splice(q, 1)[0].m;
+    last[mm.p[0]] = last[mm.p[1]] = pos;
     out.push(mm);
   }
   return out;
@@ -887,7 +919,7 @@ function startDraw() {
   else if (S.fmt === "ladder" && ps.length < S.ltop) err = t("Liga + Stufenleiter braucht mindestens {0} Spieler.", S.ltop);
   UI.err.start = err; if (err) return;
   shuffle(ps);
-  var d = { ids: ps.slice() };
+  var d = { ids: ps.slice(), v: 2 };   // v2: Rückspiel immer mit getauschtem Anwurf
   if (S.fmt === "groups") { d.groups = []; for (var g = 0; g < S.ng; g++) d.groups.push([]); ps.forEach(function (id, i) { d.groups[i % S.ng].push(id); }); }
   else if (isLeague()) { d.groups = [ps.slice()]; d.plan = boardPlan(ps); }
   else if (S.fmt === "swiss") {
