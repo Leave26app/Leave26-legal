@@ -296,11 +296,22 @@ function returnLeg(hin, back) {
   return out;
 }
 
+/* ---------- Average über mehrere Spiele ---------- */
+// Gespielte Legs einer Partie. Bei Sätzen ohne Leg-Angabe wird mit üblichen Sätzen gerechnet.
+function legsPlayed(r, st) {
+  var n = Math.max(1, (r.la || 0) + (r.lb || 0));
+  if (!isSets(st)) return n;
+  return r.g1 != null && r.g2 != null && r.g1 + r.g2 >= n ? r.g1 + r.g2 : n * expLegs((mode(st).sets + 1) / 2);
+}
+// Nach Legs gewichtet: Ein 60er-Average über drei Legs zählt mehr als einer über zwei.
+function addAvg(row, avg, legs) { if (avg == null) return; row.ap = (row.ap || 0) + avg * legs; row.al = (row.al || 0) + legs; row.an = (row.an || 0) + 1; }
+function avgOf(row) { return row.al ? row.ap / row.al : null; }
+
 /* ---------- Schweizer System ---------- */
 function swissRounds() { return (S.draw && S.draw.swiss) || []; }
 function swissStand() {
   var T = {};
-  S.draw.ids.forEach(function (id) { T[id] = { id: id, sp: 0, w: 0, d: 0, l: 0, lf: 0, la: 0, av: [], pts: 0, opp: [], bye: 0, first: 0 }; });
+  S.draw.ids.forEach(function (id) { T[id] = { id: id, sp: 0, w: 0, d: 0, l: 0, lf: 0, la: 0, pts: 0, opp: [], bye: 0, first: 0 }; });
   swissRounds().forEach(function (round, r) {
     round.forEach(function (pr) {
       var a = T[pr[0]];
@@ -308,15 +319,14 @@ function swissStand() {
       var b = T[pr[1]], id = "s" + (r + 1) + "_" + pr[0] + "_" + pr[1], res = S.res[id];
       a.opp.push(pr[1]); b.opp.push(pr[0]); a.first++;
       if (!res) return;
-      if (res.a1 != null) a.av.push(res.a1);
-      if (res.a2 != null) b.av.push(res.a2);
+      addAvg(a, res.a1, legsPlayed(res, "g")); addAvg(b, res.a2, legsPlayed(res, "g"));
       if (!finished(res, "g")) return;
       a.sp++; b.sp++; a.lf += res.la; a.la += res.lb; b.lf += res.lb; b.la += res.la;
       if (res.la > res.lb) { a.w++; a.pts += 2; b.l++; } else if (res.lb > res.la) { b.w++; b.pts += 2; a.l++; } else { a.d++; b.d++; a.pts++; b.pts++; }
     });
   });
   var rows = Object.keys(T).map(function (k) { return T[k]; });
-  rows.forEach(function (x) { x.bh = x.opp.reduce(function (s, o) { return s + T[o].pts; }, 0); x.diff = x.lf - x.la; x.avg = x.av.length ? x.av.reduce(function (s, v) { return s + v; }, 0) / x.av.length : 0; });
+  rows.forEach(function (x) { x.bh = x.opp.reduce(function (s, o) { return s + T[o].pts; }, 0); x.diff = x.lf - x.la; x.avg = avgOf(x) || 0; });
   return rows.sort(function (a, b) { return b.pts - a.pts || b.bh - a.bh || b.diff - a.diff || b.lf - a.lf || b.avg - a.avg; });
 }
 function swissRoundDone(r) {
@@ -541,26 +551,25 @@ function players(id) { var r = resolve(id); return [r.a && r.a.p, r.b && r.b.p];
 /* ---------- Tabellen ---------- */
 function stand(g) {
   var ids = S.draw.groups[g], T = {};
-  ids.forEach(function (id) { T[id] = { id: id, sp: 0, w: 0, d: 0, l: 0, lf: 0, la: 0, gf: 0, ga: 0, av: [], pts: 0 }; });
+  ids.forEach(function (id) { T[id] = { id: id, sp: 0, w: 0, d: 0, l: 0, lf: 0, la: 0, gf: 0, ga: 0, pts: 0 }; });
   groupMatches().forEach(function (m) {
     if (m.g !== g) return;
     var r = S.res[m.id], a = T[m.p[0]], b = T[m.p[1]];
     if (!r) return;
-    if (r.a1 != null) a.av.push(r.a1);
-    if (r.a2 != null) b.av.push(r.a2);
+    addAvg(a, r.a1, legsPlayed(r, "g")); addAvg(b, r.a2, legsPlayed(r, "g"));
     if (!finished(r, "g")) return;
     a.sp++; b.sp++; a.lf += r.la; a.la += r.lb; b.lf += r.lb; b.la += r.la;
     if (r.g1 != null && r.g2 != null) { a.gf += r.g1; a.ga += r.g2; b.gf += r.g2; b.ga += r.g1; }
     if (r.la > r.lb) { a.w++; a.pts += 2; b.l++; } else if (r.lb > r.la) { b.w++; b.pts += 2; a.l++; } else { a.d++; b.d++; a.pts++; b.pts++; }
   });
-  return Object.keys(T).map(function (k) { var x = T[k]; x.diff = x.lf - x.la; x.gd = x.gf - x.ga; x.avg = x.av.length ? x.av.reduce(function (s, v) { return s + v; }, 0) / x.av.length : 0; return x; })
+  return Object.keys(T).map(function (k) { var x = T[k]; x.diff = x.lf - x.la; x.gd = x.gf - x.ga; x.avg = avgOf(x) || 0; return x; })
     .sort(function (a, b) { return b.pts - a.pts || b.diff - a.diff || b.gd - a.gd || b.lf - a.lf || b.avg - a.avg; });
 }
 
 /* ---------- Statistik ---------- */
 function stats() {
   var T = {};
-  (S.draw ? S.draw.ids : []).forEach(function (id) { T[id] = { id: id, sp: 0, w: 0, d: 0, l: 0, lf: 0, la: 0, av: [], mx: 0, t180: 0, hf: 0, bl: 0 }; });
+  (S.draw ? S.draw.ids : []).forEach(function (id) { T[id] = { id: id, sp: 0, w: 0, d: 0, l: 0, lf: 0, la: 0, mx: 0, t180: 0, hf: 0, bl: 0 }; });
   B().list.forEach(function (m) {
     var r = S.res[m.id], res = resolve(m.id);
     if (!r || !res.done || res.bye) return;
@@ -569,36 +578,36 @@ function stats() {
       var s = T[x[0]]; if (!s) return;
       s.sp++; s.lf += x[1]; s.la += x[2];
       if (x[1] > x[2]) s.w++; else if (x[1] < x[2]) s.l++; else s.d++;
-      if (x[3] != null) { s.av.push(x[3]); s.mx = Math.max(s.mx, x[3]); }
+      if (x[3] != null) { addAvg(s, x[3], legsPlayed(r, m.st)); s.mx = Math.max(s.mx, x[3]); }
       s.t180 += x[4] || 0; s.hf = Math.max(s.hf, x[5] || 0);
       if (x[6]) s.bl = s.bl ? Math.min(s.bl, x[6]) : x[6];
     });
   });
-  return Object.keys(T).map(function (k) { var s = T[k]; s.avg = s.av.length ? s.av.reduce(function (a, b) { return a + b; }, 0) / s.av.length : null; return s; });
+  return Object.keys(T).map(function (k) { var s = T[k]; s.avg = avgOf(s); return s; });
 }
 
 /* ---------- Schluck-Wetten ---------- */
 // Spielstärke aus diesem Turnier: Average (falls eingetragen) plus Leg-Differenz pro Spiel
 function strength() {
-  var T = {}, all = [];
-  (S.draw ? S.draw.ids : []).forEach(function (id) { T[id] = { av: [], ld: 0, n: 0, wl: 0 }; });
+  var T = {}, all = {};
+  (S.draw ? S.draw.ids : []).forEach(function (id) { T[id] = { an: 0, ld: 0, n: 0, wl: 0 }; });
   B().list.forEach(function (m) {
     var r = S.res[m.id], res = resolve(m.id);
     if (!r || !res.done || res.bye) return;
     var p = players(m.id), a = T[p[0]], b = T[p[1]]; if (!a || !b) return;
-    if (r.a1 != null) { a.av.push(r.a1); all.push(r.a1); }
-    if (r.a2 != null) { b.av.push(r.a2); all.push(r.a2); }
+    var legs = legsPlayed(r, m.st);
+    addAvg(a, r.a1, legs); addAvg(b, r.a2, legs); addAvg(all, r.a1, legs); addAvg(all, r.a2, legs);
     var d = r.g1 != null && r.g2 != null ? r.g1 - r.g2 : isSets(m.st) ? (r.la - r.lb) * 2 : r.la - r.lb;
     a.ld += d; b.ld -= d; a.n++; b.n++;
     if (r.la > r.lb) { a.wl++; b.wl--; } else if (r.lb > r.la) { b.wl++; a.wl--; }
   });
-  var base = all.length ? all.reduce(function (s, v) { return s + v; }, 0) / all.length : 50, out = {};
+  var base = all.al ? avgOf(all) : 50, out = {};
   Object.keys(T).forEach(function (k) {
-    var x = T[k], av = x.av.length ? x.av.reduce(function (s, v) { return s + v; }, 0) / x.av.length : base;
+    var x = T[k], av = x.al ? avgOf(x) : base;
     // Die Bilanz im Turnier zählt am meisten (Siege, dann Legs), der Average nur als Feinschliff.
     // Ein Abend ist wenig Datenbasis: alles Richtung Feld ziehen, sonst schaukeln sich
     // die Quoten über Leg → Satz → Match unrealistisch auf.
-    av = (av * x.av.length + base * 4) / (x.av.length + 4);
+    av = (av * x.an + base * 4) / (x.an + 4);
     out[k] = base + 0.3 * (av - base) + (x.n ? (2 * x.wl + 1.5 * x.ld) / (x.n + 2) : 0);
   });
   return out;
@@ -1511,9 +1520,8 @@ function expMatch(st) {
   return md.sets ? expLegs(n) * expLegs((md.sets + 1) / 2) : expLegs(n);
 }
 function playedLegs(id) {
-  var r = S.res[id], m = B().byId[id]; if (!r || !m) return 0;
-  if (r.g1 != null && r.g2 != null) return r.g1 + r.g2;
-  return isSets(m.st) ? (r.la + r.lb) * expLegs((mode(m.st).sets + 1) / 2) : r.la + r.lb;
+  var r = S.res[id], m = B().byId[id];
+  return r && m ? legsPlayed(r, m.st) : 0;
 }
 function msPerLeg() {
   var ms = 0, legs = 0;
