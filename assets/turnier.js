@@ -128,6 +128,13 @@ var EN = {
   "Der Letzte der Liga spielt gegen den Verlierer von Spiel 1.": "The last in the league plays the loser of match 1.",
   "Liga noch nicht fertig – die Play-off-Paarungen stehen danach fest.": "League not finished yet – the play-off pairings follow from the table.",
   "Liga + Stufenleiter braucht mindestens {0} Spieler.": "League + stepladder needs at least {0} players.",
+  "Liga + K.O.": "League + knockout", "Halbfinale und Spiel um Platz 3": "Semi-finals and third place match",
+  "In die K.O.-Runde kommen die": "Qualified for the knockout stage:",
+  "Liga + K.O.: Erst spielt jeder gegen jeden. Danach kommen die ersten vier ins Halbfinale: 1. gegen 4. und 2. gegen 3., die Sieger spielen das Finale.": "League + knockout: everyone plays everyone first. Then the top four play the semi-finals: 1st vs 4th and 2nd vs 3rd, the winners meet in the final.",
+  "Liga + K.O.: Erst spielt jeder gegen jeden. Danach kommen die ersten acht ins Viertelfinale: 1. gegen 8., 4. gegen 5., 2. gegen 7. und 3. gegen 6., dann Halbfinale und Finale.": "League + knockout: everyone plays everyone first. Then the top eight play the quarter-finals: 1st vs 8th, 4th vs 5th, 2nd vs 7th and 3rd vs 6th, followed by semi-finals and final.",
+  "Liga + K.O.: Erst spielt jeder gegen jeden. Danach spielen die ersten zwei das Finale.": "League + knockout: everyone plays everyone first. Then the top two play the final.",
+  "Liga + K.O. mit den Top {0} braucht mindestens {0} Spieler.": "League + knockout with the top {0} needs at least {0} players.",
+  "Liga noch nicht fertig – die K.O.-Paarungen stehen danach fest.": "League not finished yet – the knockout pairings follow from the table.",
   "Platz": "Place", "Ligasieger": "League winner",
   "Legs": "Legs", "Sets": "Sets", "Sätze": "Sets", "je Best of {0} Legs": "each best of {0} legs",
   "Der Sieger braucht genau {0} Sätze, der Verlierer weniger.": "The winner needs exactly {0} sets, the loser fewer.",
@@ -179,7 +186,7 @@ function t(s) {
 function fresh() {
   return {
     v: 2, name: "", players: [], nid: 1,
-    fmt: "groups", ng: 2, adv: 2, rr2: false, third: true, ltop: 4, lantern: false,
+    fmt: "groups", ng: 2, adv: 2, rr2: false, third: true, ltop: 4, lantern: false, lq: 4, l3: false,
     bet: { on: false, all: false, max: 10 }, bets: [], bid: 1,
     mg: { bo: 3, x: 501, fix2: false }, mk: { bo: 3, x: 501 }, me: { bo: 3, x: 501 }, mf: { bo: 5, x: 501 },
     sr: 5, sko: 0,
@@ -222,8 +229,9 @@ function modeTxt(k) {
 function ladModes() {
   return (S.ltop >= 4 ? t("Spiel 1") + ": " + modeTxt("e") + " · " + t("Spiel 2") + ": " : "") + modeTxt("k") + " · " + t("Finale") + ": " + modeTxt("f");
 }
-function isLeague() { return S.fmt === "league" || S.fmt === "ladder"; }
-function hasGroups() { return S.fmt === "groups" || S.fmt === "league" || S.fmt === "ladder"; }
+function isLeague() { return S.fmt === "league" || S.fmt === "ladder" || S.fmt === "leagueko"; }
+function hasGroups() { return S.fmt === "groups" || isLeague(); }
+function hasThird() { return S.fmt === "leagueko" ? S.l3 : S.third; }   // Spiel um Platz 3
 function finished(r, k) {
   if (!r || r.la == null || r.lb == null) return false;
   if (fix2(k)) return r.la + r.lb === 2;
@@ -387,6 +395,10 @@ function koFirstRound() {
       var row = st[g][place];
       seeds.push(row ? row.id : null); ph.push(LETTERS[g] + (place + 1));
     });
+  } else if (S.fmt === "leagueko") {
+    var lst = stand(0);
+    seeds = []; ph = [];
+    for (var y0 = 0; y0 < S.lq; y0++) { seeds.push(lst[y0] ? lst[y0].id : null); ph.push((y0 + 1) + ". " + t("Platz")); }
   } else if (S.fmt === "swiss") {
     var top = swissStand().slice(0, S.sko);
     seeds = []; ph = [];
@@ -444,7 +456,7 @@ function build() {
     });
   }
   var k = 0;
-  if (S.fmt === "groups" || S.fmt === "ko" || (S.fmt === "swiss" && S.sko >= 2)) {
+  if (S.fmt === "groups" || S.fmt === "ko" || S.fmt === "leagueko" || (S.fmt === "swiss" && S.sko >= 2)) {
     var r1 = koFirstRound(), N = r1.length * 2; k = Math.log2(N);
     for (var r = 1; r <= k; r++) {
       for (var i = 0; i < N / Math.pow(2, r); i++) {
@@ -452,7 +464,7 @@ function build() {
               src: r === 1 ? [{ first: r1[i][0] }, { first: r1[i][1] }] : [{ w: "k" + (r - 1) + "_" + (2 * i) }, { w: "k" + (r - 1) + "_" + (2 * i + 1) }], order: 1000 + r * 10 + (r === k ? 5 : 0) });
       }
     }
-    if (S.third && k >= 2) add({ id: "p3", st: "k", label: t("Spiel um Platz 3"), src: [{ l: "k" + (k - 1) + "_0" }, { l: "k" + (k - 1) + "_1" }], order: 1000 + k * 10 + 1 });
+    if (hasThird() && k >= 2) add({ id: "p3", st: "k", label: t("Spiel um Platz 3"), src: [{ l: "k" + (k - 1) + "_0" }, { l: "k" + (k - 1) + "_1" }], order: 1000 + k * 10 + 1 });
   }
   if (S.fmt === "ladder") {
     var seed = function (n) { return { seed: n }; };
@@ -502,7 +514,7 @@ function B() { if (!CACHE) { CACHE = build(); MEMO = {}; } return CACHE; }
 function dirty() { CACHE = null; MEMO = {}; }
 
 function groupsDone() {
-  if (S.fmt !== "groups" && S.fmt !== "ladder") return true;
+  if (S.fmt !== "groups" && S.fmt !== "ladder" && S.fmt !== "leagueko") return true;
   return B().list.every(function (m) { return m.st !== "g" || finished(S.res[m.id], "g"); });
 }
 
@@ -637,7 +649,7 @@ function eliminated() {
   if (stageDone()) {
     var q = null;
     if (S.fmt === "ladder") q = stand(0).slice(0, S.ltop).map(function (x) { return x.id; });
-    else if (S.fmt === "groups" || (S.fmt === "swiss" && S.sko >= 2)) { q = []; koFirstRound().forEach(function (pr) { pr.forEach(function (x) { if (x.p != null) q.push(x.p); }); }); }
+    else if (S.fmt === "groups" || S.fmt === "leagueko" || (S.fmt === "swiss" && S.sko >= 2)) { q = []; koFirstRound().forEach(function (pr) { pr.forEach(function (x) { if (x.p != null) q.push(x.p); }); }); }
     if (q) S.draw.ids.forEach(function (id) { if (q.indexOf(id) < 0) out[id] = 1; });
   }
   b.list.forEach(function (m) {
@@ -737,6 +749,8 @@ function places() {
   } else if (b.k >= 2) {
     if (b.byId.p3) { var r3 = resolve("p3"); if (r3.done) { if (r3.win != null) out.push({ from: 3, to: 3, ids: [r3.win] }); if (r3.lose != null) out.push({ from: 4, to: 4, ids: [r3.lose] }); } }
     else { var sl = [resolve("k" + (b.k - 1) + "_0").lose, resolve("k" + (b.k - 1) + "_1").lose].filter(function (x) { return x != null; }); if (sl.length) out.push({ from: 3, to: 3 + sl.length - 1, ids: sl }); }
+  } else if (S.fmt === "leagueko") {   // nur Finale: Platz 3 und 4 aus der Liga
+    stand(0).slice(2, 4).forEach(function (x, i) { out.push({ from: i + 3, to: i + 3, ids: [x.id] }); });
   }
   return out;
 }
@@ -944,6 +958,7 @@ function startDraw() {
   else if (S.fmt === "groups" && ps.length < 4) err = t("Gruppen + K.O. braucht mindestens 4 Spieler.");
   else if (S.fmt === "groups" && ps.length < S.ng * 2) err = t("Zu viele Gruppen für so wenige Spieler.");
   else if (S.fmt === "ladder" && ps.length < S.ltop) err = t("Liga + Stufenleiter braucht mindestens {0} Spieler.", S.ltop);
+  else if (S.fmt === "leagueko" && ps.length < S.lq) err = t("Liga + K.O. mit den Top {0} braucht mindestens {0} Spieler.", S.lq);
   UI.err.start = err; if (err) return;
   shuffle(ps);
   var d = { ids: ps.slice(), v: 2 };   // v2: Rückspiel immer mit getauschtem Anwurf
@@ -1040,7 +1055,7 @@ function viewSetup() {
   var h = "";
   if (locked) {
     h += '<div class="card"><h2>' + t("Turnier läuft") + " · " + S.draw.ids.length + " " + t("Spieler") + "</h2>" +
-      '<p class="mu">' + esc(fmtName(S.fmt)) + (S.fmt === "groups" ? " · " + S.ng + " " + (lang() === "en" ? "groups" : "Gruppen") + ", " + S.adv + " " + (lang() === "en" ? "qualify" : "weiter") : "") + " · " + S.nb + " " + t("Boards") + "</p>" +
+      '<p class="mu">' + esc(fmtName(S.fmt)) + (S.fmt === "leagueko" ? " (" + t("Top") + " " + S.lq + ")" : "") + (S.fmt === "groups" ? " · " + S.ng + " " + (lang() === "en" ? "groups" : "Gruppen") + ", " + S.adv + " " + (lang() === "en" ? "qualify" : "weiter") : "") + " · " + S.nb + " " + t("Boards") + "</p>" +
       '<div class="row">' + (hasResults() ? "" : '<button class="b" data-do="redraw">🎲 ' + t("Neu auslosen") + "</button>") +
       confirmBtn("reset", t("Turnier zurücksetzen (Spieler bleiben)")) + "</div>" +
       (hasResults() ? "" : '<p class="mu">' + t("Nur möglich, solange noch kein Ergebnis eingetragen ist.") + "</p>") + "</div>";
@@ -1062,18 +1077,20 @@ function viewSetup() {
   if (!locked) {
     h += '<div class="card"><h2>' + t("Format") + "</h2>" +
       '<div class="row"><label>' + t("Turniername") + ' <input data-set="name" value="' + esc(S.name) + '" placeholder="' + t("z. B. Kneipenturnier November") + '" maxlength="60"></label></div>' +
-      '<div class="seg">' + [["groups", t("Gruppen + K.O.")], ["ko", t("K.O.")], ["dko", t("Doppel-K.O.")], ["league", t("Liga (jeder gegen jeden)")], ["ladder", t("Liga + Stufenleiter")], ["swiss", t("Schweizer System")]].map(function (o) {
+      '<div class="seg">' + [["groups", t("Gruppen + K.O.")], ["ko", t("K.O.")], ["dko", t("Doppel-K.O.")], ["league", t("Liga (jeder gegen jeden)")], ["leagueko", t("Liga + K.O.")], ["ladder", t("Liga + Stufenleiter")], ["swiss", t("Schweizer System")]].map(function (o) {
         return '<button class="b' + (S.fmt === o[0] ? " p" : "") + '" data-do="fmt" data-v="' + o[0] + '">' + o[1] + "</button>"; }).join("") + "</div>" +
       (S.fmt === "ladder" ? '<div class="row"><label>' + t("Play-offs für die Top") + " " + sel("ltop", [[3, 3], [4, 4]], S.ltop) + "</label></div>" +
         '<label class="chk"><input type="checkbox" data-sb="lantern"' + (S.lantern ? " checked" : "") + "> " + t("Spiel um die Rote Laterne") + " <span class=\"mu\">(" + t("Der Letzte der Liga spielt gegen den Verlierer von Spiel 1.") + ")</span></label>" : "") +
+      (S.fmt === "leagueko" ? '<div class="row"><label>' + t("In die K.O.-Runde kommen die") + " " + sel("lq", [[2, t("Top") + " 2"], [4, t("Top") + " 4"], [8, t("Top") + " 8"]], S.lq) + "</label></div>" : "") +
       (S.fmt === "groups" ? '<div class="row"><label>' + t("Anzahl Gruppen") + " " + sel("ng", [1, 2, 3, 4, 5, 6, 7, 8].map(function (x) { return [x, x]; }), S.ng) + "</label><label>" + t("Weiter pro Gruppe") + " " + sel("adv", [1, 2, 3, 4].map(function (x) { return [x, x]; }), S.adv) + "</label></div>" : "") +
       (S.fmt === "swiss" ? '<div class="row"><label>' + t("Runden") + " " + sel("sr", [3, 4, 5, 6, 7, 8, 9].map(function (x) { return [x, x]; }), S.sr) + "</label><label>" + t("Danach K.O. für die Besten") + " " + sel("sko", [[0, t("kein K.O.")], [2, t("Top") + " 2"], [4, t("Top") + " 4"], [8, t("Top") + " 8"], [16, t("Top") + " 16"]], S.sko) + "</label></div>" : "") +
       (hasGroups() ? '<label class="chk"><input type="checkbox" data-sb="rr2"' + (S.rr2 ? " checked" : "") + "> " + t("Hin- und Rückspiel") + "</label>" : "") +
+      (S.fmt === "leagueko" && S.lq >= 4 ? '<label class="chk"><input type="checkbox" data-sb="l3"' + (S.l3 ? " checked" : "") + "> " + t("Spiel um Platz 3") + "</label>" : "") +
       (S.fmt === "groups" || S.fmt === "ko" ? '<label class="chk"><input type="checkbox" data-sb="third"' + (S.third ? " checked" : "") + "> " + t("Spiel um Platz 3") + "</label>" : "") +
       '<p class="mu">' + rulesFmt() + "</p></div>";
     h += '<div class="card"><h2>' + t("Spielmodus") + "</h2>" +
       (hasGroups() || S.fmt === "swiss" ? modeRow("g", t("Gruppen / Liga / Runden")) : "") +
-      (S.fmt !== "league" && !(S.fmt === "swiss" && S.sko < 2) ? (S.fmt === "ladder" && S.ltop >= 4 ? modeRow("e", t("Spiel 1 und Rote Laterne")) + modeRow("k", t("Spiel 2")) : modeRow("k", S.fmt === "ladder" ? t("Play-offs") : t("K.O.-Runden"))) + modeRow("f", t("Finale")) : "") + "</div>";
+      (S.fmt === "leagueko" ? (S.lq >= 4 ? modeRow("k", S.lq > 4 ? t("K.O.-Runden") : S.l3 ? t("Halbfinale und Spiel um Platz 3") : t("Halbfinale")) : "") + modeRow("f", t("Finale")) : S.fmt !== "league" && !(S.fmt === "swiss" && S.sko < 2) ? (S.fmt === "ladder" && S.ltop >= 4 ? modeRow("e", t("Spiel 1 und Rote Laterne")) + modeRow("k", t("Spiel 2")) : modeRow("k", S.fmt === "ladder" ? t("Play-offs") : t("K.O.-Runden"))) + modeRow("f", t("Finale")) : "") + "</div>";
   }
   h += '<div class="card"><h2>' + t("Boards und Ablauf") + "</h2>" +
     '<div class="row"><label>' + t("Anzahl Boards") + " " + sel("nb", [1, 2, 3, 4, 5, 6, 7, 8, 10, 12, 16].map(function (x) { return [x, x]; }), S.nb) + "</label></div>" +
@@ -1117,11 +1134,12 @@ function prizeResult() {
       return '<div class="pl"><span class="tn">' + (medal[r.place - 1] || r.place + ".") + '</span><span class="nm">' + (r.who || '<span class="mu">' + t("noch offen") + "</span>") + '</span><span class="mu">' + r.pct + ' %</span><b class="amt">' + money(r.shared != null ? r.shared : r.amount) + (r.shared != null ? ' <span class="mu">/ ' + (lang() === "en" ? "each" : "pro Kopf") + "</span>" : "") + "</b></div>";
     }).join("") + "</div>";
 }
-function fmtName(f) { return f === "groups" ? t("Gruppen + K.O.") : f === "ko" ? t("K.O.") : f === "dko" ? t("Doppel-K.O.") : f === "swiss" ? t("Schweizer System") : f === "ladder" ? t("Liga + Stufenleiter") : t("Liga (jeder gegen jeden)"); }
+function fmtName(f) { return f === "groups" ? t("Gruppen + K.O.") : f === "ko" ? t("K.O.") : f === "dko" ? t("Doppel-K.O.") : f === "swiss" ? t("Schweizer System") : f === "ladder" ? t("Liga + Stufenleiter") : f === "leagueko" ? t("Liga + K.O.") : t("Liga (jeder gegen jeden)"); }
 function rulesFmt() {
   return S.fmt === "groups" ? t("Die Besten jeder Gruppe kommen in die K.O.-Runde, über Kreuz gesetzt (Gruppensieger gegen Zweite anderer Gruppen).")
     : S.fmt === "ko" ? t("K.O.: Wer verliert, scheidet aus. Freilose gehen an die ersten Plätze der Auslosung.")
     : S.fmt === "dko" ? t("Doppel-K.O.: Wer zweimal verliert, scheidet aus. Wer im Winner-Bracket verliert, spielt im Loser-Bracket weiter. Im Grand Final trifft der Sieger des Winner-Brackets auf den Sieger des Loser-Brackets (ein Spiel).")
+    : S.fmt === "leagueko" ? t(S.lq >= 8 ? "Liga + K.O.: Erst spielt jeder gegen jeden. Danach kommen die ersten acht ins Viertelfinale: 1. gegen 8., 4. gegen 5., 2. gegen 7. und 3. gegen 6., dann Halbfinale und Finale." : S.lq >= 4 ? "Liga + K.O.: Erst spielt jeder gegen jeden. Danach kommen die ersten vier ins Halbfinale: 1. gegen 4. und 2. gegen 3., die Sieger spielen das Finale." : "Liga + K.O.: Erst spielt jeder gegen jeden. Danach spielen die ersten zwei das Finale.")
     : S.fmt === "ladder" ? t(S.ltop >= 4 ? "Liga + Stufenleiter: Erst spielt jeder gegen jeden. Danach steigen die Besten nach Ligaplatz in die Play-offs ein: 3. gegen 4., der Sieger gegen den 2., der Sieger im Finale gegen den Ligasieger." : "Liga + Stufenleiter: Erst spielt jeder gegen jeden. Danach spielt der 2. gegen den 3., der Sieger im Finale gegen den Ligasieger.")
     : S.fmt === "swiss" ? t("Schweizer System: In jeder Runde spielen Spieler mit gleich vielen Punkten gegeneinander, niemand zweimal gegen denselben. Runde 1 wird ausgelost, jede weitere Runde entsteht aus der aktuellen Tabelle.")
     : t("Liga: Jeder spielt gegen jeden, die Tabelle entscheidet.");
@@ -1302,7 +1320,7 @@ function matchBox(id, opts) {
 
 function groupTable(g, tv, full) {
   var ex = {}; if (full) stats().forEach(function (x) { ex[x.id] = x; });
-  var q = S.fmt === "groups" ? S.adv : S.fmt === "ladder" ? S.ltop : 0, rows = stand(g), dr = fix2("g"), gl = isSets("g") && rows.some(function (x) { return x.gf || x.ga; });
+  var q = S.fmt === "groups" ? S.adv : S.fmt === "ladder" ? S.ltop : S.fmt === "leagueko" ? S.lq : 0, rows = stand(g), dr = fix2("g"), gl = isSets("g") && rows.some(function (x) { return x.gf || x.ga; });
   return '<div class="sc"><table><tr><th>#</th><th class="l">' + (lang() === "en" ? "Player" : "Spieler") + "</th><th>" + t("Pkt") + "</th><th>" + t("Sp") + "</th>" + (tv ? "" : "<th>" + t("S") + "</th>" + (dr ? "<th>" + t("U") + "</th>" : "") + "<th>" + t("N") + "</th>") + "<th>" + unit("g") + "</th>" + (gl ? "<th>" + t("Legs") + "</th>" : "") + (tv ? "" : "<th>" + t("Diff") + "</th>") + "<th>" + t("Ø") + "</th>" + (full ? "<th>Max</th><th>Finish</th>" : "") + "</tr>" +
     rows.map(function (x, i) {
       return '<tr class="' + (i < q ? "q" : "") + '"><td>' + (i + 1) + '</td><td class="l">' + cn(x.id) + "</td><td><b>" + x.pts + "</b></td><td>" + x.sp + "</td>" + (tv ? "" : "<td>" + x.w + "</td>" + (dr ? "<td>" + x.d + "</td>" : "") + "<td>" + x.l + "</td>") + "<td>" + x.lf + ":" + x.la + "</td>" + (gl ? "<td>" + x.gf + ":" + x.ga + "</td>" : "") + (tv ? "" : "<td>" + (x.diff > 0 ? "+" : "") + x.diff + "</td>") + "<td>" + (x.avg ? x.avg.toFixed(tv ? 1 : 2) : "–") + "</td>" + (full ? "<td>" + ((ex[x.id] || {}).t180 || "–") + "</td><td>" + ((ex[x.id] || {}).hf || "–") + "</td>" : "") + "</tr>";
@@ -1335,7 +1353,7 @@ function viewSchedule() {
   var gm = b.list.filter(function (m) { return m.st === "g" && !m.sw; });
   if (gm.length) {
     var done = gm.filter(function (m) { return resolve(m.id).done; }).length;
-    h += '<p class="mu"><b>' + modeTxt("g") + "</b> · " + done + "/" + gm.length + " " + t("gespielt") + ". " + t(isSets("g") ? "Rang: Punkte, Satz-Differenz, Leg-Differenz, Ø-Average." : fix2("g") ? "Punkte: Sieg 2, Unentschieden 1, Niederlage 0. Rang: Punkte, Leg-Differenz, gewonnene Legs, Ø-Average." : "Rang: Punkte, Leg-Differenz, gewonnene Legs, Ø-Average.") + (S.fmt === "groups" ? " " + t("Grün = qualifiziert für die K.O.-Runde.") : "") + "</p>";
+    h += '<p class="mu"><b>' + modeTxt("g") + "</b> · " + done + "/" + gm.length + " " + t("gespielt") + ". " + t(isSets("g") ? "Rang: Punkte, Satz-Differenz, Leg-Differenz, Ø-Average." : fix2("g") ? "Punkte: Sieg 2, Unentschieden 1, Niederlage 0. Rang: Punkte, Leg-Differenz, gewonnene Legs, Ø-Average." : "Rang: Punkte, Leg-Differenz, gewonnene Legs, Ø-Average.") + (S.fmt === "groups" || S.fmt === "leagueko" ? " " + t("Grün = qualifiziert für die K.O.-Runde.") : "") + "</p>";
     h += '<div class="grid g2">' + S.draw.groups.map(function (_, g) {
       return '<div class="card"><h2>' + (isLeague() ? (S.name ? esc(S.name) : "Liga") : t("Gruppe") + " " + LETTERS[g]) + "</h2>" + groupTable(g) +
         '<h3 class="sub">' + t("Spiele") + "</h3>" + gm.filter(function (m) { return m.g === g; }).map(function (m) { return matchBox(m.id); }).join("") + "</div>";
@@ -1343,8 +1361,8 @@ function viewSchedule() {
   }
   var km = b.list.filter(function (m) { return m.st !== "g"; });
   if (km.length) {
-    if (!stageDone()) h += '<p class="wa">' + t(S.fmt === "swiss" ? "Schweizer-System-Runden noch nicht fertig – die K.O.-Paarungen stehen danach fest." : S.fmt === "ladder" ? "Liga noch nicht fertig – die Play-off-Paarungen stehen danach fest." : "Gruppenphase noch nicht fertig – die K.O.-Paarungen stehen danach fest.") + "</p>";
-    h += '<div class="card"><h2>' + t(S.fmt === "ladder" ? "Play-offs" : "K.O.-Runden") + ' <span class="mu">· ' + (S.fmt === "ladder" ? ladModes() : modeTxt("k") + " · " + t("Finale") + ": " + modeTxt("f")) + "</span></h2>" +
+    if (!stageDone()) h += '<p class="wa">' + t(S.fmt === "swiss" ? "Schweizer-System-Runden noch nicht fertig – die K.O.-Paarungen stehen danach fest." : S.fmt === "ladder" ? "Liga noch nicht fertig – die Play-off-Paarungen stehen danach fest." : S.fmt === "leagueko" ? "Liga noch nicht fertig – die K.O.-Paarungen stehen danach fest." : "Gruppenphase noch nicht fertig – die K.O.-Paarungen stehen danach fest.") + "</p>";
+    h += '<div class="card"><h2>' + t(S.fmt === "ladder" ? "Play-offs" : "K.O.-Runden") + ' <span class="mu">· ' + (S.fmt === "ladder" ? ladModes() : (b.k > 1 ? modeTxt("k") + " · " : "") + t("Finale") + ": " + modeTxt("f")) + "</span></h2>" +
       km.filter(function (m) { var r = resolve(m.id); return !(r.bye); }).map(function (m) { return matchBox(m.id); }).join("") + "</div>";
   }
   return h;
@@ -1371,7 +1389,7 @@ function viewBracket() {
   if (S.fmt === "league" || (S.fmt === "swiss" && S.sko < 2)) return viewSchedule();
   var b = B(), h = "";
   if (S.fmt === "swiss" && !swissDone()) h += '<p class="wa">' + t("Schweizer-System-Runden noch nicht fertig – die K.O.-Paarungen stehen danach fest.") + "</p>";
-  else if (!groupsDone()) h += '<p class="wa">' + t(S.fmt === "ladder" ? "Liga noch nicht fertig – die Play-off-Paarungen stehen danach fest." : "Gruppenphase noch nicht fertig – die K.O.-Paarungen stehen danach fest.") + "</p>";
+  else if (!groupsDone()) h += '<p class="wa">' + t(S.fmt === "ladder" ? "Liga noch nicht fertig – die Play-off-Paarungen stehen danach fest." : S.fmt === "leagueko" ? "Liga noch nicht fertig – die K.O.-Paarungen stehen danach fest." : "Gruppenphase noch nicht fertig – die K.O.-Paarungen stehen danach fest.") + "</p>";
   var champ = podium();
   if (champ && champ[0] != null) h += '<div class="card champ">🏆 ' + t("Turniersieger") + "<b>" + esc(nm(champ[0])) + "</b></div>";
   if (S.fmt === "ladder") {
@@ -1505,7 +1523,7 @@ function viewTv() {
     '<div class="card"><h2>⏱ ' + t("Wartezeiten") + "</h2>" + waitHtml(6) + "</div></div>";
   if (S.fmt === "swiss" && (!swissDone() || S.sko < 2)) h += '<div class="card"><h2>' + t("Tabelle") + " · " + t("Runde") + " " + swissRounds().length + "/" + S.sr + "</h2>" + swissTable(true, 12) + "</div>";
   else if (S.fmt === "swiss") h += viewBracket().replace(/<div class="card champ">[\s\S]*?<\/b><\/div>/, "");
-  else if (S.draw.groups && !((S.fmt === "groups" || S.fmt === "ladder") && groupsDone())) h += '<div class="grid g2">' + S.draw.groups.map(function (_, g) { return '<div class="card"><h2>' + (isLeague() ? "Liga" : t("Gruppe") + " " + LETTERS[g]) + "</h2>" + groupTable(g, true) + "</div>"; }).join("") + "</div>";
+  else if (S.draw.groups && !((S.fmt === "groups" || S.fmt === "ladder" || S.fmt === "leagueko") && groupsDone())) h += '<div class="grid g2">' + S.draw.groups.map(function (_, g) { return '<div class="card"><h2>' + (isLeague() ? "Liga" : t("Gruppe") + " " + LETTERS[g]) + "</h2>" + groupTable(g, true) + "</div>"; }).join("") + "</div>";
   else if (S.fmt !== "league") h += viewBracket().replace(/<div class="card champ">[\s\S]*?<\/b><\/div>/, "");
   h += '<div class="tvbrand">' + (QR ? '<img src="' + QR + '" alt="QR" width="120" height="120">' : "") + '<div><div class="tvwm">LEAVE<b>26</b></div><div>' + t("Mit Leave26 geplant. Checkouts sammeln, 180er zählen, mit Freunden vergleichen.") + '</div><div class="mu">' + t("Gratis im Google Play Store – QR-Code scannen") + "</div></div></div>";
   return h;
@@ -1962,7 +1980,7 @@ function setOpt(k, v) {
   if (k === "cur") { S.cur = String(v).trim().slice(0, 4); return; }
   if (k === "name") { S.name = String(v).slice(0, 60); return; }
   if (k === "betmax") { S.bet.max = +v; return; }
-  if (k === "ng" || k === "adv" || k === "nb" || k === "sr" || k === "sko" || k === "ltop") { S[k] = +v; return; }
+  if (k === "ng" || k === "adv" || k === "nb" || k === "sr" || k === "sko" || k === "ltop" || k === "lq") { S[k] = +v; return; }
   var mk = k.split("_");
   if (mk[0] === "bo") { var m = mode(mk[1]); if (v === "fix2") { m.fix2 = true; m.bo = 3; } else { m.fix2 = false; m.bo = +v; } return; }
   if (mk[0] === "u") { mode(mk[1]).sets = +v || 0; return; }
